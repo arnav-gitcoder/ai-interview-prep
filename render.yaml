@@ -1,0 +1,24 @@
+# Settings for Render (https://render.com). In Render, choose New > Blueprint and
+# pick this repository. Render asks for the values marked "sync: false".
+services:
+  - type: web
+    name: ai-interview-prep
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/health
+    envVars:
+      - key: MONGO_URI
+        sync: false
+      - key: GOOGLE_GENAI_API_KEY
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      # Check this with /api/ip after the first deployment. See DEPLOYMENT.md.
+      - key: TRUST_PROXY
+        value: "1"
+      # Caps the AI cost and the use of the free Gemini plan.
+      - key: AI_DAILY_LIMIT_PER_USER
+        value: "20"
+      - key: AI_DAILY_LIMIT_TOTAL
+        value: "200"

@@ -1,0 +1,69 @@
+// Starts the real app with a pretend database and AI, so the tests need no
+// accounts, keys or network.
+const crypto = require("node:crypto")
+const fs = require("node:fs")
+const path = require("node:path")
+const { mock } = require("node:test")
+
+Object.assign(process.env, {
+    NODE_ENV: "test",
+    MONGO_URI: "mongodb://unused",
+    JWT_SECRET: "test-secret-that-is-longer-than-32-characters",
+    GOOGLE_GENAI_API_KEY: "unused",
+    AI_DAILY_LIMIT_PER_USER: "40",
+    AI_DAILY_LIMIT_TOTAL: "500"
+})
+
+const jwt = require("jsonwebtoken")
+const aiService = require("../src/services/ai.service")
+
+const question = { question: "q", basedOn: "b", intention: "i", answer: "a" }
+
+const report = {
+    title: "React Developer",
+    matchScore: 72,
+    technicalQuestions: [ question ],
+    behavioralQuestions: [ question ],
+    skillGaps: [ { skill: "GraphQL", severity: "low" } ],
+    preparationPlan: [ { day: 1, focus: "Hooks", tasks: [ "Read the docs" ] } ]
+}
+
+// Replaced before the app loads, because the controllers keep a reference.
+const ai = {
+    generateInterviewReport: mock.method(aiService, "generateInterviewReport", async () => report),
+    evaluateAnswer: mock.method(aiService, "evaluateAnswer", async () => ({ score: 75 })),
+    generateResumePdf: mock.method(aiService, "generateResumePdf", async () => Buffer.from("%PDF-test"))
+}
+
+const app = require("../src/app")
+const userModel = require("../src/models/user.model")
+const blacklistModel = require("../src/models/blacklist.model")
+const reportModel = require("../src/models/interviewReport.model")
+const answerModel = require("../src/models/practiceAnswer.model")
+const usageModel = require("../src/models/usage.model")
+
+const fixture = (name) => fs.readFileSync(path.join(__dirname, "fixtures", name))
+
+const loginCookie = (id) => `token=${jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: "1h", jwtid: crypto.randomUUID() })}`
+
+/** Mimics the mongoose calls that are chained onto a query. */
+function query(result) {
+    const chain = Promise.resolve(result)
+
+    chain.select = chain.lean = chain.sort = () => chain
+    chain.orFail = () => result ? chain : Promise.reject(new Error("not found"))
+
+    return chain
+}
+
+async function startServer() {
+    const server = app.listen(0)
+    await new Promise((resolve) => server.once("listening", resolve))
+
+    return {
+        url: `http://127.0.0.1:${server.address().port}`,
+        close: () => new Promise((resolve) => server.close(resolve))
+    }
+}
+
+module.exports = { ai, question, userModel, blacklistModel, reportModel, answerModel, usageModel, fixture, loginCookie, query, startServer }

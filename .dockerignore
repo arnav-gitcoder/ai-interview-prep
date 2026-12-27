@@ -1,0 +1,10 @@
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+.git
+Backend/test
+Backend/scripts
+*.md
+*.zip
+_backup

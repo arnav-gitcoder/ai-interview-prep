@@ -1,0 +1,54 @@
+.app-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.9rem 1.5rem;
+    background-color: #161b22;
+    border-bottom: 1px solid #2a3348;
+
+    &__brand {
+        color: #e6edf3;
+        font-weight: 700;
+        text-decoration: none;
+        white-space: nowrap;
+    }
+
+    &__account {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        min-width: 0;
+        font-size: 0.875rem;
+    }
+
+    &__user {
+        color: #9aa3ad;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+
+        &:hover {
+            color: #e6edf3;
+        }
+    }
+
+    &__error {
+        color: #ff8080;
+    }
+
+    &__logout {
+        flex-shrink: 0;
+        padding: 0.45rem 0.9rem;
+        background: none;
+        border: 1px solid #2a3348;
+        border-radius: 0.5rem;
+        color: #e6edf3;
+        font: inherit;
+        cursor: pointer;
+
+        &:hover {
+            border-color: #ff2d78;
+        }
+    }
+}
