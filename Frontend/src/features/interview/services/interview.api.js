@@ -68,6 +68,46 @@ export const submitAnswer = async ({ interviewId, section, questionIndex, answer
 
 
 /**
+ * @description Service to write new quiz questions for a report. Returns all its quiz questions.
+ */
+export const generateQuiz = async (interviewId) => {
+    const response = await api.post(`/api/interview/report/${interviewId}/quiz`, null, { timeout: AI_TIMEOUT })
+
+    return response.data.quizQuestions
+}
+
+
+/**
+ * @description Service to start a mock interview with random questions of a report.
+ */
+export const startMockInterview = async (interviewId) => {
+    const response = await api.post(`/api/interview/report/${interviewId}/mock-interviews`)
+
+    return response.data.mockInterview
+}
+
+
+/**
+ * @description Service to answer the current question of a mock interview. An empty answer skips it.
+ */
+export const answerMockInterview = async ({ mockInterviewId, step, answer }) => {
+    const response = await api.post(`/api/interview/mock-interviews/${mockInterviewId}/answers`, { ...step, answer })
+
+    return response.data.mockInterview
+}
+
+
+/**
+ * @description Service to end a mock interview and get it rated.
+ */
+export const finishMockInterview = async (mockInterviewId) => {
+    const response = await api.post(`/api/interview/mock-interviews/${mockInterviewId}/finish`, null, { timeout: AI_TIMEOUT })
+
+    return response.data.mockInterview
+}
+
+
+/**
  * @description Service to get all interview reports of logged in user.
  */
 export const getAllInterviewReports = async () => {

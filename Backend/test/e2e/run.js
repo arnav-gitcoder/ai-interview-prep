@@ -128,6 +128,106 @@ async function clickThrough(browser, gemini) {
         await page.setViewport(sizes.desktop)
     }
 
+    // A round of quiz and a mock interview, with an account of its own
+    const practice = async () => {
+        // Stands in for the browser's speech services, which tests can't talk to.
+        await page.evaluateOnNewDocument(() => {
+            window.spoken = []
+            window.speechSynthesis.speak = ({ text }) => { window.spoken.push(text) }
+            window.SpeechRecognition = class {
+                start() {
+                    this.onresult({ resultIndex: 0, results: [ Object.assign([ { transcript: "I measured it with the Profiler." } ], { isFinal: true }) ] })
+                }
+                stop() { this.onend() }
+                abort() { this.onend() }
+            }
+        })
+        const text = (selector) => page.$eval(selector, (el) => el.innerText)
+        const bubbles = () => page.$$eval(".bubble", (all) => all.length)
+        const openPlan = async () => { await page.reload(); await sees("Fair match") }
+
+        await register("meera")
+        await fill(".panel--left textarea", "React job")
+        await fill("#selfDescription", "Two years of React")
+        await press("Generate My")
+        await sees("Fair match")
+
+        // Quiz
+        await press("Quick Practice")
+        await press("Start quiz")
+        await sees("Question 1 of 10")
+        const asked = new Set()
+        const positions = new Set()
+        for (let i = 1; i <= 10; i++) {
+            await page.waitForFunction((n) => document.querySelector(".quiz__progress")?.innerText.includes(`Question ${n} of`), {}, i)
+            asked.add(await text(".quiz-question h3"))
+            const right = await page.$$eval(".quiz-option", (all) => all.findIndex((el) => el.innerText.startsWith("useState")))
+            positions.add(right)
+            await (await page.$$(".quiz-option"))[ i === 1 ? (right + 1) % 4 : right ].click()
+            if (i === 1) {
+                check("a wrong choice shows the right one and why", await sees("Not quite") && await sees("Correct answer") && await sees("keeps a value between renders"))
+                await checkSizes("quiz")
+                await press("Road Map")
+                await press("Quick Practice")
+                check("a round survives a look at another section", await sees("Question 1 of 10"))
+            }
+            await press(i === 10 ? "Finish" : "Next question")
+        }
+        check("the quiz counts the right answers", await sees("You got 9 of 10 right"))
+        check("a round has 10 different questions, with mixed options", asked.size === 10 && positions.size > 1)
+        await press("Another round")
+        await sees("Question 1 of 10")
+        check("the next round starts with unseen questions", !asked.has(await text(".quiz-question h3")))
+        await press("Stop")
+        await press("Start writing")
+        check("a typed round starts", await sees("Question 1 of 5") && await page.$(".quiz .practice textarea") !== null)
+        await press("Stop")
+
+        // Interview
+        await press("Mock Interview")
+        await press("Read the questions aloud").catch(() => page.click(".mock__toggle input"))
+        await press("Start interview")
+        check("an interview starts and reads the question aloud", await sees("Question 1 of 5") && await page.evaluate(() => window.spoken.length === 1))
+        await press("Speak")
+        check("spoken words become the answer", await page.waitForFunction(() => document.querySelector(".mock textarea").value === "I measured it with the Profiler.").then(() => true, () => false))
+        await press("Send answer")
+        check("the interviewer asks a follow-up question", await sees("What would you do differently today?"))
+        await checkSizes("mock")
+        await openPlan()
+        await press("Mock Interview")
+        await press("Continue interview")
+        check("an interview goes on after a reload", await sees("I measured it with the Profiler") && await sees("What would you do differently today?"))
+        await fill(".mock textarea", "I would measure first.")
+        await press("Send answer")
+        await sees("Question 2 of 5")
+        gemini.replies.push(503)
+        await fill(".mock textarea", "Answer without a reaction.")
+        await press("Send answer")
+        check("the interview goes on when the AI fails", await sees("Question 3 of 5"))
+        await press("Skip question")
+        await sees("Question 4 of 5")
+        await press("Skip question")
+        await sees("Question 5 of 5")
+        check("the transcript shows both sides", await bubbles() === 12)
+        gemini.replies.push(503, 503, 503)
+        await press("Skip question")
+        check("a failed rating can be repeated", await sees("could not be reached") && await sees("Get my score"))
+        await press("Get my score")
+        // Two answers with 78, and three skipped
+        check("the interview ends with a score", await sees("31 / 100") && await sees("Name the result of your work"))
+        await page.click(".mock-result summary")
+        await checkSizes("mock-result")
+        await openPlan()
+        await press("Mock Interview")
+        check("earlier interviews are listed", await sees("Earlier interviews") && await sees("31 / 100"))
+
+        await page.goto(`${SITE}/account`)
+        await fill("#password", "long-enough")
+        await press("Delete my account")
+        check("deleting an account deletes its interviews", await sees("Your account and all its data were deleted")
+            && await mongoose.connection.collection("mockinterviews").countDocuments() === 0)
+    }
+
     // Accounts
     await page.goto(SITE)
     check("visitors are sent to the login page", await sees("Don't have an account"))
@@ -265,6 +365,8 @@ async function clickThrough(browser, gemini) {
     await fill("#password", "long-enough")
     await press("Login")
     check("a deleted account can't log in", await sees("Invalid email or password"))
+
+    await practice()
 
     check(`no errors in the browser ${problems.join(" | ")}`, problems.length === 0)
 }

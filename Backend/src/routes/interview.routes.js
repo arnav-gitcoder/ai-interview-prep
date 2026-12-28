@@ -1,6 +1,7 @@
 const express = require("express")
 const authMiddleware = require("../middlewares/auth.middleware")
 const interviewController = require("../controllers/interview.controller")
+const mockInterviewController = require("../controllers/mockInterview.controller")
 const { upload } = require("../middlewares/file.middleware")
 const { aiLimiter } = require("../middlewares/rateLimit.middleware")
 
@@ -44,6 +45,38 @@ interviewRouter.delete("/report/:interviewId", authMiddleware.authUser, intervie
  * @access private
  */
 interviewRouter.post("/report/:interviewId/answers", authMiddleware.authUser, aiLimiter, interviewController.submitAnswerController)
+
+
+/**
+ * @route POST /api/interview/report/:interviewId/quiz
+ * @description write new multiple-choice questions for a report.
+ * @access private
+ */
+interviewRouter.post("/report/:interviewId/quiz", authMiddleware.authUser, aiLimiter, interviewController.generateQuizController)
+
+
+/**
+ * @route POST /api/interview/report/:interviewId/mock-interviews
+ * @description start a mock interview with random questions of a report, without using the AI.
+ * @access private
+ */
+interviewRouter.post("/report/:interviewId/mock-interviews", authMiddleware.authUser, mockInterviewController.startMockInterviewController)
+
+
+/**
+ * @route POST /api/interview/mock-interviews/:mockInterviewId/answers
+ * @description answer the current question, expects questionIndex, part and answer.
+ * @access private
+ */
+interviewRouter.post("/mock-interviews/:mockInterviewId/answers", authMiddleware.authUser, aiLimiter, mockInterviewController.answerMockInterviewController)
+
+
+/**
+ * @route POST /api/interview/mock-interviews/:mockInterviewId/finish
+ * @description end a mock interview and rate it.
+ * @access private
+ */
+interviewRouter.post("/mock-interviews/:mockInterviewId/finish", authMiddleware.authUser, aiLimiter, mockInterviewController.finishMockInterviewController)
 
 
 /**

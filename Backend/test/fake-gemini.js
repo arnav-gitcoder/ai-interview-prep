@@ -34,6 +34,22 @@ const answers = {
         strengths: [ "You name the exact trigger." ],
         improvements: [ "Add an example from one of your projects." ]
     }),
+    quiz: () => ({
+        questions: Array.from({ length: 15 }, (_, i) => ({
+            question: `Which hook keeps state? (${i + 1})`,
+            options: [ `useState ${i}`, `useMemo ${i}`, `useRef ${i}`, `useId ${i}` ],
+            correctIndex: 0,
+            explanation: "useState keeps a value between renders."
+        }))
+    }),
+    followUp: () => ({ reply: "Thanks, that is clear.", followUp: "What would you do differently today?" }),
+    review: (url, schema) => ({
+        questions: Array.from({ length: schema.properties.questions.minItems }, () => ({
+            relevance: 4, substance: 3, detail: 2, structure: 3, comment: "Clear, but add a number."
+        })),
+        strengths: [ "You answer directly." ],
+        improvements: [ "Name the result of your work." ]
+    }),
     // Tries everything a hostile resume could make the AI write.
     resume: (url) => ({
         html: `<html><body><h1>Asha Rao</h1><p id="x">React developer</p>
@@ -45,15 +61,18 @@ const answers = {
 
 function taskOf(schema) {
     if (schema.properties.html) return "resume"
+    if (schema.properties.followUp) return "followUp"
+    if (schema.properties.questions) return schema.properties.strengths ? "review" : "quiz"
     return schema.properties.improvements ? "feedback" : "report"
 }
 
 /**
  * `replies` lists how to treat the next requests: a status code, "broken" or
- * "cut". When it is empty, requests get a good answer.
+ * "cut". `answers` lists answers to give as they are. When both are empty,
+ * requests get a good answer.
  */
 function startFakeGemini() {
-    const state = { replies: [], requests: [], leaks: 0 }
+    const state = { replies: [], answers: [], requests: [], leaks: 0 }
 
     const server = http.createServer(async (req, res) => {
         if (req.url.startsWith("/leak")) {
@@ -74,7 +93,8 @@ function startFakeGemini() {
             return res.end(JSON.stringify({ error: { code: reply, message: "Simulated failure" } }))
         }
 
-        const answer = answers[ taskOf(body.generationConfig.responseJsonSchema) ](state.url)
+        const schema = body.generationConfig.responseJsonSchema
+        const answer = state.answers.shift() ?? answers[ taskOf(schema) ](state.url, schema)
         const text = reply === "cut" ? JSON.stringify(answer).slice(0, 50) : JSON.stringify(reply === "broken" ? {} : answer)
 
         res.end(JSON.stringify({ candidates: [ { content: { role: "model", parts: [ { text } ] }, finishReason: reply === "cut" ? "MAX_TOKENS" : "STOP" } ] }))

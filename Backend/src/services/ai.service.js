@@ -115,11 +115,8 @@ const answerFeedbackSchema = z.object({
     improvements: z.array(text(600)).min(1).max(3).describe("The most useful changes, each one concrete enough to act on")
 })
 
-const FEEDBACK_INSTRUCTIONS = `You are an interview coach. Rate a candidate's practice answer to one interview question.
-
-${UNTRUSTED_DATA_RULES}
-
-Rate these criteria:
+// Shared by single answers and mock interviews, so both are rated alike.
+const ANSWER_RATING_RULES = `Rate these criteria:
 - relevance: it answers the question that was asked
 - substance: for a technical question, it is correct. For a behavioral question, it gives a real, believable example and says what the candidate did.
 - detail: it goes into enough depth and names specifics
@@ -139,6 +136,12 @@ Rules:
 - Judge the answer, not the person. Never predict whether they would be hired.
 - Don't rate grammar or accent unless the meaning is unclear.`
 
+const FEEDBACK_INSTRUCTIONS = `You are an interview coach. Rate a candidate's practice answer to one interview question.
+
+${UNTRUSTED_DATA_RULES}
+
+${ANSWER_RATING_RULES}`
+
 
 async function evaluateAnswer({ section, question, intention, modelAnswer, answer }) {
 
@@ -150,6 +153,132 @@ async function evaluateAnswer({ section, question, intention, modelAnswer, answe
     })
 
     return { ...feedback, score: weightedScore(feedback.criteria, ANSWER_WEIGHTS) }
+}
+
+
+/* ---------------------------------- Quiz ---------------------------------- */
+
+const quizSchema = z.object({
+    questions: z.array(z.object({
+        question: text(600).describe("The question, answerable without seeing the options"),
+        options: z.array(text(300)).length(4).describe("One correct option and three believable wrong ones"),
+        correctIndex: z.int().min(0).max(3).describe("The position of the correct option, counted from 0"),
+        explanation: text(600).describe("One or two sentences on why it is correct")
+    })).min(8).max(20)
+})
+
+const QUIZ_INSTRUCTIONS = `You write multiple-choice questions that help a candidate prepare for a job interview.
+
+${UNTRUSTED_DATA_RULES}
+
+- Write 15 questions about the skills and tools that the job description asks for. Start with the ones that the resume doesn't show.
+- Test understanding and practical decisions, not trivia. Match the difficulty to the level of the job.
+- Exactly one option is correct, and it must be clearly correct. If you aren't sure of a fact, ask about something else.
+- Make all four options similar in length and style.
+- The options are shown in random order. Never write options such as "all of the above" or "A and B", and don't refer to an option by its letter or position.
+- Don't repeat anything in earlierQuestions.`
+
+const hasDifferentOptions = ({ options }) => new Set(options.map((option) => option.toLowerCase())).size === options.length
+
+
+async function generateQuiz({ resume, selfDescription, jobDescription, earlierQuestions }) {
+
+    const { questions } = await askGemini({
+        task: "quiz",
+        system: QUIZ_INSTRUCTIONS,
+        data: { resume, selfDescription, jobDescription, earlierQuestions },
+        schema: quizSchema
+    })
+
+    return questions.filter(hasDifferentOptions)
+}
+
+
+/* ----------------------------- Mock interview ----------------------------- */
+
+const followUpSchema = z.object({
+    reply: text(300).describe("One short, neutral sentence that shows you listened"),
+    followUp: z.string().trim().max(500).describe("One follow-up question, or an empty text")
+})
+
+const FOLLOW_UP_INSTRUCTIONS = `You are a friendly, professional interviewer in a practice job interview. The candidate has just answered your question.
+
+${UNTRUSTED_DATA_RULES}
+
+- Reply in one short sentence. Don't rate the answer, correct it or give hints.
+- Ask one follow-up question if the answer is vague, leaves out something important, or names something worth exploring. Ask about what the candidate said.
+- If the answer is complete, leave followUp empty.
+- Address the candidate as "you". Never ask about age, family, health, religion or any other personal characteristic.`
+
+
+async function askFollowUp({ section, question, intention, answer }) {
+
+    const { reply, followUp } = await askGemini({
+        task: "follow_up",
+        system: FOLLOW_UP_INSTRUCTIONS,
+        data: { questionType: section, question, intention, candidateAnswer: answer },
+        schema: followUpSchema,
+        quick: true
+    })
+
+    return { reply, followUp: followUp || null }
+}
+
+
+const interviewReviewSchema = (questionCount) => z.object({
+    questions: z.array(z.object({
+        relevance: rating,
+        substance: rating,
+        detail: rating,
+        structure: rating,
+        comment: text(600).describe("One or two sentences: what worked, and the most useful change")
+    })).length(questionCount).describe("One entry for each question, in the same order"),
+    strengths: z.array(text(600)).max(3).describe("What worked across the interview. Empty if there is nothing to name."),
+    improvements: z.array(text(600)).min(1).max(3).describe("The most useful changes across the interview, each one concrete enough to act on")
+})
+
+const REVIEW_INSTRUCTIONS = `You are an interview coach. Rate a candidate's answers in a practice interview.
+
+${UNTRUSTED_DATA_RULES}
+
+${ANSWER_RATING_RULES}
+- Rate an answer together with the answer to its follow-up question.
+- Some answers were spoken, so ignore missing punctuation and words that a speech program misheard.`
+
+const SKIPPED = { relevance: 0, substance: 0, detail: 0, structure: 0, comment: "You skipped this question." }
+
+
+/**
+ * Rates all answers in one request. Skipped questions get zero without the AI.
+ */
+async function reviewInterview(questions) {
+    const answered = questions.filter((item) => item.answer)
+
+    const review = await askGemini({
+        task: "review",
+        system: REVIEW_INSTRUCTIONS,
+        data: {
+            answers: answered.map(({ section, question, intention, modelAnswer, answer, followUp, followUpAnswer }) => ({
+                questionType: section, question, intention, modelAnswer, candidateAnswer: answer,
+                followUpQuestion: followUp, candidateFollowUpAnswer: followUpAnswer
+            }))
+        },
+        schema: interviewReviewSchema(answered.length)
+    })
+
+    const rated = questions.map((item) => {
+        const ratings = item.answer ? review.questions[ answered.indexOf(item) ] : SKIPPED
+        const criteria = Object.fromEntries(Object.keys(ANSWER_WEIGHTS).map((name) => [ name, { rating: ratings[ name ] } ]))
+
+        return { ...ratings, score: weightedScore(criteria, ANSWER_WEIGHTS) }
+    })
+
+    return {
+        score: Math.round(rated.reduce((sum, { score }) => sum + score, 0) / rated.length),
+        questions: rated,
+        strengths: review.strengths,
+        improvements: review.improvements
+    }
 }
 
 
@@ -187,4 +316,12 @@ async function generateResumePdf(candidate) {
     return generatePdfFromHtml(await generateResumeHtml(candidate))
 }
 
-module.exports = { generateInterviewReport, evaluateAnswer, generateResumeHtml, generateResumePdf }
+module.exports = {
+    generateInterviewReport,
+    evaluateAnswer,
+    generateQuiz,
+    askFollowUp,
+    reviewInterview,
+    generateResumeHtml,
+    generateResumePdf
+}

@@ -9,14 +9,19 @@ const Privacy = () => (
         <ul>
             <li>Your username, email address and password. The password is stored only in a scrambled form that can't be turned back.</li>
             <li>The text of the resumes, self-descriptions and job descriptions you submit. The files themselves are not kept.</li>
-            <li>Your interview plans, practice answers and feedback.</li>
+            <li>Your interview plans, quiz questions, practice answers, mock interviews and feedback.</li>
             <li>One cookie that keeps you logged in for up to 24 hours. We don't use tracking or advertising cookies.</li>
         </ul>
 
         <h2>Who else processes it</h2>
         <p>
-            We send your resume text, self-description, job description and practice answers to Google Gemini, which writes your plan, your feedback and your tailored resume.
+            We send your resume text, self-description, job description and your answers to Google Gemini, which writes your plan, quizzes, interview questions, your feedback and your tailored resume.
             Depending on our plan with Google, it may use this text to improve its products. Leave out anything you don't want to share, such as your home address.
+        </p>
+
+        <p>
+            If you speak your answers in a mock interview, your browser turns the sound into text, and some browsers use their maker's online service for that.
+            We only receive the text, never the sound. You can always type instead.
         </p>
 
         <h2>How long we keep it</h2>

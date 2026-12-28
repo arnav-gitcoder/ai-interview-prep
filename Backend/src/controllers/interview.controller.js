@@ -1,16 +1,21 @@
-const mongoose = require("mongoose")
 const { z } = require("zod")
-const { generateInterviewReport, generateResumePdf, evaluateAnswer } = require("../services/ai.service")
+const { generateInterviewReport, generateResumePdf, evaluateAnswer, generateQuiz } = require("../services/ai.service")
 const { extractResumeText, extractJobDescriptionText } = require("../services/resume.service")
-const { deleteReport } = require("../services/report.service")
+const { findOwnReport, deleteReport } = require("../services/report.service")
 const { useAiRequest } = require("../services/usage.service")
 const interviewReportModel = require("../models/interviewReport.model")
 const practiceAnswerModel = require("../models/practiceAnswer.model")
+const mockInterviewModel = require("../models/mockInterview.model")
+const { forBrowser } = require("./mockInterview.controller")
 const HttpError = require("../utils/httpError")
 const validate = require("../utils/validate")
 
 // The browser never needs these back, so they stay on the server.
 const WITHOUT_PRIVATE_TEXT = "-resume -selfDescription -jobDescription -user -__v"
+
+// The quiz draws from the newest questions.
+const MAX_QUIZ_QUESTIONS = 60
+const MAX_MOCK_INTERVIEWS = 10
 
 const reportRequestSchema = z.object({
     jobDescription: z.string("Please add a job description.").trim()
@@ -31,21 +36,6 @@ const answerRequestSchema = z.object({
 
 
 /**
- * Finds a report only if it belongs to the logged in user.
- */
-async function findOwnReport(reportId, userId, fields) {
-    const interviewReport = mongoose.isValidObjectId(reportId)
-        ? await interviewReportModel.findOne({ _id: reportId, user: userId }).select(fields).lean()
-        : null
-
-    if (!interviewReport) {
-        throw new HttpError(404, "Interview report not found.")
-    }
-
-    return interviewReport
-}
-
-/**
  * Fills in lists that a damaged record lacks, so the rest of it can still be shown.
  */
 const withAllLists = (interviewReport) => ({
@@ -53,6 +43,7 @@ const withAllLists = (interviewReport) => ({
     behavioralQuestions: [],
     skillGaps: [],
     preparationPlan: [],
+    quizQuestions: [],
     ...interviewReport
 })
 
@@ -111,19 +102,22 @@ async function generateInterViewReportController(req, res) {
 }
 
 /**
- * @description Controller to get interview report by interviewId, with the user's practice answers.
+ * @description Controller to get interview report by interviewId, with the user's practice answers and mock interviews.
  */
 async function getInterviewReportByIdController(req, res) {
 
     const interviewReport = await findOwnReport(req.params.interviewId, req.user.id, WITHOUT_PRIVATE_TEXT)
 
-    const answers = await practiceAnswerModel.find({ report: interviewReport._id })
-        .select("section questionIndex answer feedback -_id").lean()
+    const [ answers, mockInterviews ] = await Promise.all([
+        practiceAnswerModel.find({ report: interviewReport._id }).select("section questionIndex answer feedback -_id").lean(),
+        mockInterviewModel.find({ report: interviewReport._id }).sort({ createdAt: -1 }).limit(MAX_MOCK_INTERVIEWS).lean()
+    ])
 
     res.status(200).json({
         message: "Interview report fetched successfully.",
         interviewReport: withAllLists(interviewReport),
-        answers
+        answers,
+        mockInterviews: mockInterviews.map(forBrowser)
     })
 }
 
@@ -203,6 +197,36 @@ async function submitAnswerController(req, res) {
 
 
 /**
+ * @description Controller to write new quiz questions and add them to the report.
+ */
+async function generateQuizController(req, res) {
+    const { _id, resume, selfDescription, jobDescription, quizQuestions = [] } = await findOwnReport(
+        req.params.interviewId, req.user.id, "resume selfDescription jobDescription quizQuestions"
+    )
+
+    await useAiRequest(req.user.id)
+
+    const newQuestions = await generateQuiz({
+        resume,
+        selfDescription,
+        jobDescription,
+        earlierQuestions: quizQuestions.map((item) => item.question)
+    })
+
+    const updated = await interviewReportModel.findOneAndUpdate(
+        { _id },
+        { $push: { quizQuestions: { $each: newQuestions, $slice: -MAX_QUIZ_QUESTIONS } } },
+        { returnDocument: "after", runValidators: true }
+    ).select("quizQuestions").orFail()
+
+    res.status(201).json({
+        message: "Quiz questions written.",
+        quizQuestions: updated.quizQuestions
+    })
+}
+
+
+/**
  * @description Controller to generate resume PDF based on user self description, resume and job description.
  */
 async function generateResumePdfController(req, res) {
@@ -222,6 +246,7 @@ async function generateResumePdfController(req, res) {
 }
 
 module.exports = {
+    generateQuizController,
     readJobDescriptionController,
     generateInterViewReportController,
     getInterviewReportByIdController,

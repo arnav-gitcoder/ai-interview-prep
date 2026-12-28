@@ -87,6 +87,24 @@ const preparationPlanSchema = new mongoose.Schema({
     } ]
 })
 
+const quizQuestionSchema = new mongoose.Schema({
+    question: {
+        type: String,
+        required: [ true, "Quiz question is required" ]
+    },
+    options: [ String ],
+    correctIndex: {
+        type: Number,
+        min: 0,
+        max: 3,
+        required: [ true, "Correct option is required" ]
+    },
+    explanation: {
+        type: String,
+        required: [ true, "Explanation is required" ]
+    }
+})
+
 const interviewReportSchema = new mongoose.Schema({
     jobDescription: {
         type: String,
@@ -114,6 +132,8 @@ const interviewReportSchema = new mongoose.Schema({
     behavioralQuestions: [ behavioralQuestionSchema ],
     skillGaps: [ skillGapSchema ],
     preparationPlan: [ preparationPlanSchema ],
+    // Empty until the user asks for a quiz.
+    quizQuestions: [ quizQuestionSchema ],
     user: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "users",

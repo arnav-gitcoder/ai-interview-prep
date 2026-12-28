@@ -6,7 +6,9 @@ import { deleteInterviewReport, generateResumePdf } from '../services/interview.
 import { getErrorMessage } from '../../../services/api'
 import { describeScore } from '../score'
 import Loading from '../../../components/Loading'
+import MockInterview from '../components/MockInterview'
 import PracticeAnswer from '../components/PracticeAnswer'
+import Quiz from '../components/Quiz'
 import Ratings from '../components/Ratings'
 
 
@@ -14,6 +16,8 @@ import Ratings from '../components/Ratings'
 const NAV_ITEMS = [
     { id: 'technical', label: 'Technical Questions', icon: (<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="16 18 22 12 16 6" /><polyline points="8 6 2 12 8 18" /></svg>) },
     { id: 'behavioral', label: 'Behavioral Questions', icon: (<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>) },
+    { id: 'quiz', label: 'Quick Practice', icon: (<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 11 12 14 22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>) },
+    { id: 'mock', label: 'Mock Interview', icon: (<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><line x1="12" y1="19" x2="12" y2="23" /></svg>) },
     { id: 'roadmap', label: 'Road Map', icon: (<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11" /></svg>) },
 ]
 
@@ -87,7 +91,7 @@ function saveFile(blob, filename) {
 const Interview = () => {
     const { interviewId } = useParams()
     const navigate = useNavigate()
-    const { report, answers, error, saveAnswer } = useReport(interviewId)
+    const { report, answers, mockInterviews, error, saveAnswer, saveQuizQuestions, saveMockInterview } = useReport(interviewId)
     const [ activeNav, setActiveNav ] = useState('technical')
     const [ downloading, setDownloading ] = useState(false)
     const [ downloadError, setDownloadError ] = useState("")
@@ -144,6 +148,8 @@ const Interview = () => {
 
     const score = describeScore(report.matchScore)
 
+    const saveDraft = (key, text) => { setDrafts((current) => ({ ...current, [ key ]: text })) }
+
     const renderQuestion = (section) => (item, index) => {
         const key = `${section}-${index}`
 
@@ -155,7 +161,7 @@ const Interview = () => {
                     questionIndex={index}
                     saved={answers.find((answer) => answer.section === section && answer.questionIndex === index)}
                     draft={drafts[ key ]}
-                    onDraft={(text) => { setDrafts((current) => ({ ...current, [ key ]: text })) }}
+                    onDraft={(text) => { saveDraft(key, text) }}
                     onSaved={saveAnswer}
                 />
             </QuestionCard>
@@ -228,6 +234,37 @@ const Interview = () => {
                             </div>
                         </section>
                     )}
+
+                    {/* These two stay loaded, so a round goes on after a look at another section. */}
+                    <section hidden={activeNav !== 'quiz'}>
+                        <div className='content-header'>
+                            <h2>Quick Practice</h2>
+                        </div>
+                        <Quiz
+                            key={interviewId}
+                            interviewId={interviewId}
+                            report={report}
+                            answers={answers}
+                            drafts={drafts}
+                            onDraft={saveDraft}
+                            onSaved={saveAnswer}
+                            onQuestions={saveQuizQuestions}
+                        />
+                    </section>
+
+                    <section hidden={activeNav !== 'mock'}>
+                        <div className='content-header'>
+                            <h2>Mock Interview</h2>
+                        </div>
+                        <MockInterview
+                            key={interviewId}
+                            interviewId={interviewId}
+                            title={report.title}
+                            interviews={mockInterviews}
+                            active={activeNav === 'mock'}
+                            onSaved={saveMockInterview}
+                        />
+                    </section>
 
                     {activeNav === 'roadmap' && (
                         <section>

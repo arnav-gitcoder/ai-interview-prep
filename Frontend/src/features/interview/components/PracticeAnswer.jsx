@@ -1,22 +1,16 @@
 import { useId, useState } from 'react'
 import { submitAnswer } from '../services/interview.api'
 import { getErrorMessage } from '../../../services/api'
+import { ANSWER_CRITERIA } from '../score'
 import Ratings from './Ratings'
 
 const MIN_CHARS = 20
 const MAX_CHARS = 5000
 
-const CRITERIA = [
-    { id: 'relevance', label: 'Answers the question' },
-    { id: 'substance', label: 'Correct and convincing' },
-    { id: 'detail', label: 'Enough detail' },
-    { id: 'structure', label: 'Clear structure' },
-]
-
 const Feedback = ({ feedback }) => (
     <div className='feedback' role='status'>
         <p className='feedback__score'>Score: <strong>{feedback.score} / 100</strong></p>
-        <Ratings items={CRITERIA.map(({ id, label }) => ({
+        <Ratings items={ANSWER_CRITERIA.map(({ id, label }) => ({
             label,
             rating: feedback.criteria[ id ].rating,
             text: feedback.criteria[ id ].comment

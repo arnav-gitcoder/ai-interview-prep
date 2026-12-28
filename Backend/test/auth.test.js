@@ -1,7 +1,7 @@
 const { test, before, after, mock } = require("node:test")
 const assert = require("node:assert/strict")
 const bcrypt = require("bcryptjs")
-const { userModel, blacklistModel, reportModel, answerModel, loginCookie, query, startServer } = require("./helpers")
+const { userModel, blacklistModel, reportModel, answerModel, mockInterviewModel, loginCookie, query, startServer } = require("./helpers")
 
 const user = { _id: "64b000000000000000000001", username: "asha", email: "asha@example.com", password: bcrypt.hashSync("correct-horse", 4) }
 
@@ -19,6 +19,7 @@ before(async () => {
     mock.method(userModel, "deleteOne", async ({ _id }) => { deleted.push([ "user", _id ]) })
     mock.method(reportModel, "deleteMany", async (filter) => { deleted.push([ "reports", filter.user ]) })
     mock.method(answerModel, "deleteMany", async (filter) => { deleted.push([ "answers", filter.user ]) })
+    mock.method(mockInterviewModel, "deleteMany", async (filter) => { deleted.push([ "interviews", filter.user ]) })
     mock.method(userModel, "create", async (data) => ({ _id: user._id, ...data }))
     mock.method(blacklistModel, "create", async (entry) => { blocked.push(entry) })
     mock.method(blacklistModel, "exists", async ({ token }) => blocked.some((entry) => entry.token === token) || null)
@@ -112,7 +113,7 @@ test("deleting an account needs the password and removes everything", async () =
     assert.deepEqual(deleted, [])
 
     assert.equal((await remove("correct-horse")).status, 200)
-    assert.deepEqual(deleted, [ [ "answers", user._id ], [ "reports", user._id ], [ "user", user._id ] ])
+    assert.deepEqual(deleted, [ [ "answers", user._id ], [ "interviews", user._id ], [ "reports", user._id ], [ "user", user._id ] ])
 })
 
 test("private answers are never cached, and the server doesn't name its software", async () => {

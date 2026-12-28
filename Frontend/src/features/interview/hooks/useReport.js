@@ -2,10 +2,10 @@ import { useEffect, useState } from "react"
 import { getInterviewReportById } from "../services/interview.api"
 import { getErrorMessage } from "../../../services/api"
 
-const EMPTY = { id: null, report: null, answers: [], error: "" }
+const EMPTY = { id: null, report: null, answers: [], mockInterviews: [], error: "" }
 
 /**
- * Loads one report with the user's practice answers. While a different report
+ * Loads one report with the user's practice answers and mock interviews. While a different report
  * loads, everything is empty.
  */
 export const useReport = (interviewId) => {
@@ -18,7 +18,7 @@ export const useReport = (interviewId) => {
         const load = async () => {
             try {
                 const data = await getInterviewReportById(interviewId)
-                if (!ignore) setResult({ id: interviewId, report: data.interviewReport, answers: data.answers, error: "" })
+                if (!ignore) setResult({ id: interviewId, report: data.interviewReport, answers: data.answers, mockInterviews: data.mockInterviews, error: "" })
             } catch (err) {
                 const message = await getErrorMessage(err)
                 if (!ignore) setResult({ ...EMPTY, id: interviewId, error: message })
@@ -41,7 +41,19 @@ export const useReport = (interviewId) => {
         }))
     }
 
-    const { report, answers, error } = result.id === interviewId ? result : EMPTY
+    const saveQuizQuestions = (quizQuestions) => {
+        setResult((current) => ({ ...current, report: { ...current.report, quizQuestions } }))
+    }
 
-    return { report, answers, error, saveAnswer }
+    // Newest first. There is at most one unfinished interview, so a new one replaces it.
+    const saveMockInterview = (saved) => {
+        setResult((current) => ({
+            ...current,
+            mockInterviews: [ saved, ...current.mockInterviews.filter((item) => item._id !== saved._id && item.feedback) ]
+        }))
+    }
+
+    const { report, answers, mockInterviews, error } = result.id === interviewId ? result : EMPTY
+
+    return { report, answers, mockInterviews, error, saveAnswer, saveQuizQuestions, saveMockInterview }
 }

@@ -24,6 +24,7 @@ before(async () => {
 beforeEach(() => {
     gemini.requests.length = 0
     gemini.replies.length = 0
+    gemini.answers.length = 0
 })
 
 after(() => gemini.close())
@@ -52,20 +53,38 @@ test("text from users stays out of the instructions", async () => {
     assert.equal(JSON.parse(contents[ 0 ].parts[ 0 ].text).resume, attack)
 })
 
-for (const problem of [ 429, 500, 503, 504, "broken", "cut" ]) {
-    test(`asks the second model after one bad reply (${problem})`, async () => {
+const FAST = "gemini-3.5-flash-lite"
+const BACKUP = "gemini-3.6-flash"
+const askedModels = () => gemini.requests.map((request) => request.model)
+
+for (const problem of [ 500, 503, "broken", "cut" ]) {
+    test(`asks the same model again after a quick failure (${problem})`, async () => {
         gemini.replies.push(problem)
 
         assert.equal((await ai.generateInterviewReport(candidate)).title, "React Developer")
-        assert.deepEqual(gemini.requests.map((request) => request.model), [ "gemini-3.5-flash-lite", "gemini-3.6-flash" ])
+        assert.deepEqual(askedModels(), [ FAST, FAST ])
     })
 }
 
-test("gives up with a clear message after two bad replies", async () => {
-    gemini.replies.push("broken", "broken")
+test("asks the backup model after two failures", async () => {
+    gemini.replies.push(503, 503)
+
+    assert.equal((await ai.generateInterviewReport(candidate)).title, "React Developer")
+    assert.deepEqual(askedModels(), [ FAST, FAST, BACKUP ])
+})
+
+test("asks the backup model at once when the first is over its limit", async () => {
+    gemini.replies.push(429)
+
+    assert.equal((await ai.generateInterviewReport(candidate)).title, "React Developer")
+    assert.deepEqual(askedModels(), [ FAST, BACKUP ])
+})
+
+test("gives up with a clear message after three bad replies", async () => {
+    gemini.replies.push("broken", "broken", "broken")
 
     await assert.rejects(ai.generateInterviewReport(candidate), { status: 502, message: /incomplete answer/ })
-    assert.equal(gemini.requests.length, 2)
+    assert.equal(gemini.requests.length, 3)
 })
 
 test("says so when both models are over their limit", async () => {
@@ -82,3 +101,34 @@ for (const status of [ 400, 403 ]) {
         assert.equal(gemini.requests.length, 1)
     })
 }
+
+test("quiz questions with repeated options are left out", async () => {
+    gemini.answers.push({
+        questions: Array.from({ length: 8 }, (_, i) => ({
+            question: `q${i}`, options: [ "a", "b", "c", i === 0 ? "A" : "d" ], correctIndex: 0, explanation: "e"
+        }))
+    })
+
+    const quiz = await ai.generateQuiz({ ...candidate, earlierQuestions: [] })
+
+    assert.equal(quiz.length, 7)
+})
+
+test("the interviewer gets one try, so a slow AI never holds up the interview", async () => {
+    gemini.replies.push(503)
+
+    await assert.rejects(ai.askFollowUp({ section: "technical", question: "q", intention: "i", answer: "a" }))
+    assert.equal(gemini.requests.length, 1)
+})
+
+test("an interview score counts skipped questions as zero", async () => {
+    const item = { section: "technical", question: "q", intention: "i", modelAnswer: "m", answer: "a", followUp: null, followUpAnswer: null }
+
+    const feedback = await ai.reviewInterview([ { ...item, answer: "" }, item ])
+
+    // (0 + 78) / 2
+    assert.equal(feedback.score, 39)
+    assert.deepEqual(feedback.questions.map(({ score }) => score), [ 0, 78 ])
+    assert.match(feedback.questions[ 0 ].comment, /skipped/)
+    assert.equal(JSON.parse(gemini.requests[ 0 ].contents[ 0 ].parts[ 0 ].text).answers.length, 1)
+})

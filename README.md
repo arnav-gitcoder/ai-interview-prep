@@ -1,6 +1,6 @@
 # AI Interview Prep
 
-Paste a job description, add a resume or a short self-description, and get an interview plan written by Gemini: a match score, likely questions with model answers, skill gaps, and a day-by-day preparation plan. You can practice each question by writing an answer and getting feedback on it. The app can also write a resume tailored to the job and download it as a PDF.
+Paste a job description, add a resume or a short self-description, and get an interview plan written by Gemini: a match score, likely questions with model answers, skill gaps, and a day-by-day preparation plan. You can practice each question by writing an answer and getting feedback on it, play random multiple-choice rounds, or sit a mock interview with an AI interviewer that asks follow-up questions and scores you at the end. The app can also write a resume tailored to the job and download it as a PDF.
 
 **Built with:** React 19, Vite, Express 5, MongoDB, Google Gemini, Puppeteer.
 
@@ -96,7 +96,7 @@ Backend/src
   services/     Gemini, resume reading, PDF, daily AI limits, deleting data
 Frontend/src
   features/auth/       login and registration
-  features/interview/  new plan, report and answer practice
+  features/interview/  new plan, report, answer practice, quiz and mock interview
   pages/               privacy page and error page
 ```
 
@@ -108,6 +108,17 @@ Gemini doesn't pick a score. It rates fixed criteria from 0 to 4 and gives a rea
 | --- | --- |
 | Match with the job | Skills 40, experience 30, projects 20, qualifications 10 |
 | Practice answer | Answers the question 30, correct and convincing 30, enough detail 20, clear structure 20 |
+| Mock interview | The average of its answers, each rated like a practice answer. Skipped questions count as 0 |
+
+## AI requests
+
+| Action | Requests |
+| --- | --- |
+| Make a plan, write quiz questions, rate an answer, or write a resume | 1 each |
+| Play a quiz round | None. The questions are stored with the plan |
+| Mock interview | Up to 6: a reaction to each of 5 answers, and the rating |
+
+`AI_DAILY_LIMIT_PER_USER` and `AI_DAILY_LIMIT_TOTAL` cap them per day.
 
 ## Put it online
 

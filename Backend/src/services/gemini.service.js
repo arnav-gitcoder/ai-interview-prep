@@ -4,22 +4,28 @@ const HttpError = require("../utils/httpError")
 const log = require("../utils/log")
 const { GOOGLE_GENAI_API_KEY, GEMINI_MODEL, GEMINI_FALLBACK_MODEL } = require("../config/env")
 
-// Two attempts of this length fit in the time that the website waits (AI_TIMEOUT
-// in the frontend).
-const ATTEMPT_TIMEOUT_MS = 90000
+// The first model usually answers in seconds, so a long wait means that it is stuck.
+// All attempts together fit in the time that the website waits (AI_TIMEOUT in the
+// frontend).
+const ATTEMPTS = [
+    { model: GEMINI_MODEL, timeout: 40000 },
+    { model: GEMINI_MODEL, timeout: 40000 },
+    { model: GEMINI_FALLBACK_MODEL, timeout: 90000 }
+]
+
+// Gemini refuses limits under 10 seconds.
+const QUICK_ATTEMPTS = [ { model: GEMINI_MODEL, timeout: 12000 } ]
+
+// A busy model often refuses at once and is free again a moment later. After a
+// slower failure or a usage limit, only another model helps.
+const FAST_FAILURE_MS = 10000
 const RETRY_DELAY_MS = 1500
 
-// The second attempt uses another model, because a busy model often stays busy.
-const MODELS = [ GEMINI_MODEL, GEMINI_FALLBACK_MODEL ]
-
-const ai = new GoogleGenAI({
-    apiKey: GOOGLE_GENAI_API_KEY,
-    httpOptions: { timeout: ATTEMPT_TIMEOUT_MS }
-})
+const ai = new GoogleGenAI({ apiKey: GOOGLE_GENAI_API_KEY })
 
 
 /**
- * Describes what went wrong. `retry` marks problems that a second attempt can solve.
+ * Describes what went wrong. `retry` marks problems that another attempt can solve.
  */
 function classify(err) {
     // Google counts usage for each model, so the second one may still have room.
@@ -38,14 +44,14 @@ function classify(err) {
 }
 
 
-async function askOnce(model, system, data, schema) {
+async function askOnce({ model, timeout, thinkingLevel, system, data, schema }) {
     const response = await ai.models.generateContent({
         model,
         contents: JSON.stringify(data),
         config: {
             systemInstruction: system,
-            // More thinking made a report take longer than the time limit.
-            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            thinkingConfig: { thinkingLevel },
+            httpOptions: { timeout },
             responseMimeType: "application/json",
             // Gemini ignores text lengths, so zod checks the whole answer below.
             responseJsonSchema: z.toJSONSchema(schema)
@@ -80,15 +86,21 @@ async function askOnce(model, system, data, schema) {
  * `system` holds our instructions. `data` holds what users supplied. They are
  * sent separately, and `data` as JSON, so that text in a resume can't pose as
  * instructions or close a section early.
+ *
+ * `quick` is for small tasks while the user waits: no thinking, and one short attempt.
  */
-async function askGemini({ task, system, data, schema }) {
+async function askGemini({ task, system, data, schema, quick = false }) {
+    const attempts = quick ? [ ...QUICK_ATTEMPTS ] : [ ...ATTEMPTS ]
+    // More thinking made a report take longer than the time limit.
+    const thinkingLevel = quick ? ThinkingLevel.MINIMAL : ThinkingLevel.LOW
     const start = Date.now()
 
     for (let attempt = 1; ; attempt++) {
-        const model = MODELS[ attempt - 1 ]
+        const { model, timeout } = attempts.shift()
+        const attemptStart = Date.now()
 
         try {
-            const answer = await askOnce(model, system, data, schema)
+            const answer = await askOnce({ model, timeout, thinkingLevel, system, data, schema })
             log.info("ai_answered", { task, model, attempt, ms: Date.now() - start })
             return answer
         } catch (err) {
@@ -96,7 +108,11 @@ async function askGemini({ task, system, data, schema }) {
 
             log.error("ai_failed", err, { task, model, attempt, aiStatus: err.status, ms: Date.now() - start })
 
-            if (!retry || attempt === MODELS.length) {
+            const canUseSameModel = err.status !== 429 && Date.now() - attemptStart < FAST_FAILURE_MS
+
+            while (attempts[ 0 ]?.model === model && !canUseSameModel) attempts.shift()
+
+            if (!retry || attempts.length === 0) {
                 throw new HttpError(status, message)
             }
 

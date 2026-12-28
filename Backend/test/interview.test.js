@@ -1,7 +1,7 @@
 const { test, before, beforeEach, after, mock } = require("node:test")
 const assert = require("node:assert/strict")
 const JSZip = require("jszip")
-const { ai, question, userModel, blacklistModel, reportModel, answerModel, usageModel, fixture, loginCookie, query, startServer } = require("./helpers")
+const { ai, question, userModel, blacklistModel, reportModel, answerModel, usageModel, mockInterviewModel, fixture, loginCookie, query, startServer } = require("./helpers")
 const { aiLimiter } = require("../src/middlewares/rateLimit.middleware")
 
 const OWNER = "64b000000000000000000001"
@@ -26,6 +26,8 @@ before(async () => {
     mock.method(reportModel, "findOne", ({ _id, user }) => query(_id === REPORT_ID && user === OWNER ? storedReport : null))
     mock.method(reportModel, "deleteOne", async () => {})
     mock.method(answerModel, "deleteMany", async () => {})
+    mock.method(mockInterviewModel, "deleteMany", async () => {})
+    mock.method(mockInterviewModel, "find", () => query([]))
     mock.method(answerModel, "findOneAndUpdate", async (filter, { $set }) => { savedAnswer = $set.answer; return { _id: "a1" } })
     mock.method(answerModel, "updateOne", async (filter, { $set }) => { savedFeedback = $set.feedback })
     mock.method(usageModel, "findOneAndUpdate", async ({ _id }) => ({ count: usage[ _id.split(":")[ 1 ] ] ?? 1 }))
@@ -156,7 +158,21 @@ test("only the owner can delete a report or answer its questions", async () => {
 
     assert.equal((await send("DELETE", `/report/${REPORT_ID}`, OWNER)).status, 200)
     assert.equal(answerModel.deleteMany.mock.callCount(), 1)
+    assert.equal(mockInterviewModel.deleteMany.mock.callCount(), 1)
     assert.equal(reportModel.deleteOne.mock.callCount(), 1)
+})
+
+test("only the owner can add quiz questions", async () => {
+    let update
+    mock.method(reportModel, "findOneAndUpdate", (filter, change) => { update = change; return query({ quizQuestions: [ { question: "new" } ] }) })
+
+    assert.equal((await send("POST", `/report/${REPORT_ID}/quiz`, STRANGER)).status, 404)
+    assert.equal(ai.generateQuiz.mock.callCount(), 0)
+
+    const res = await send("POST", `/report/${REPORT_ID}/quiz`, OWNER)
+    assert.equal(res.status, 201)
+    assert.equal((await res.json()).quizQuestions[ 0 ].question, "new")
+    assert.equal(update.$push.quizQuestions.$slice, -60)
 })
 
 test("an answer is saved and rated", async () => {

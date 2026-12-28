@@ -639,6 +639,309 @@ $severity-low: #3fb950;
     }
 }
 
+// ── Quick Practice and Mock Interview ─────────────────────────────────────────
+.quiz,
+.mock {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1rem;
+    overflow-wrap: anywhere;
+}
+
+.practice-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1rem;
+    width: 100%;
+}
+
+.practice-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+    width: 100%;
+    padding: 1.25rem;
+    background-color: $bg-panel;
+    border: 1px solid $border-color;
+    border-radius: 0.6rem;
+
+    h3 {
+        font-size: 0.95rem;
+    }
+
+    p {
+        flex: 1;
+        font-size: 0.835rem;
+        line-height: 1.6;
+        color: color.adjust($text-muted, $lightness: 15%);
+    }
+
+    &__actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.75rem;
+    }
+}
+
+.secondary-button {
+    padding: 0.5rem 1rem;
+    background: none;
+    border: 1px solid $border-color;
+    border-radius: 0.5rem;
+    color: $text-primary;
+    font: inherit;
+    font-size: 0.8rem;
+    cursor: pointer;
+
+    &:hover:not(:disabled),
+    &--on {
+        border-color: $accent;
+        color: $accent;
+    }
+
+    &:disabled {
+        opacity: 0.6;
+        cursor: wait;
+    }
+}
+
+.link-button {
+    padding: 0.25rem 0;
+    background: none;
+    border: none;
+    color: $text-muted;
+    font: inherit;
+    font-size: 0.8rem;
+    text-decoration: underline;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+        color: $text-primary;
+    }
+}
+
+.quiz__progress {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    font-size: 0.8rem;
+    color: $text-muted;
+}
+
+.quiz__next {
+    align-self: flex-end;
+}
+
+.quiz-question {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    width: 100%;
+
+    h3 {
+        font-size: 1rem;
+        font-weight: 600;
+        line-height: 1.5;
+    }
+
+    &__options {
+        display: flex;
+        flex-direction: column;
+        gap: 0.6rem;
+    }
+
+    &__explanation {
+        font-size: 0.875rem;
+        line-height: 1.6;
+        color: color.adjust($text-muted, $lightness: 15%);
+
+        strong {
+            color: $text-primary;
+        }
+    }
+}
+
+.quiz-option {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    padding: 0.8rem 1rem;
+    background-color: $bg-input;
+    border: 1px solid $border-color;
+    border-radius: 0.5rem;
+    color: $text-primary;
+    font: inherit;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+        border-color: $accent;
+    }
+
+    &:disabled {
+        cursor: default;
+    }
+
+    &__mark {
+        flex-shrink: 0;
+        font-size: 0.7rem;
+        font-weight: 600;
+    }
+
+    &--correct {
+        border-color: $severity-low;
+        background-color: rgba($severity-low, 0.1);
+
+        .quiz-option__mark {
+            color: $severity-low;
+        }
+    }
+
+    &--wrong {
+        border-color: $severity-high;
+        background-color: rgba($severity-high, 0.1);
+
+        .quiz-option__mark {
+            color: #ff8080;
+        }
+    }
+}
+
+.mock {
+    .practice {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        width: 100%;
+    }
+
+    &__toggle {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.835rem;
+        cursor: pointer;
+
+        input {
+            accent-color: $accent;
+        }
+    }
+
+    &__chat {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        width: 100%;
+        list-style: none;
+    }
+}
+
+.bubble {
+    max-width: 85%;
+    padding: 0.75rem 1rem;
+    background-color: $bg-panel;
+    border: 1px solid $border-color;
+    border-radius: 0.75rem;
+    font-size: 0.875rem;
+    line-height: 1.6;
+
+    &__who {
+        font-size: 0.7rem;
+        font-weight: 600;
+        color: $text-muted;
+    }
+
+    p {
+        white-space: pre-line;
+    }
+
+    &--you {
+        align-self: flex-end;
+        background-color: rgba($accent, 0.1);
+        border-color: rgba($accent, 0.25);
+    }
+}
+
+.mock-result {
+    width: 100%;
+    padding: 0.9rem 1rem;
+    background-color: $bg-panel;
+    border: 1px solid $border-color;
+    border-radius: 0.6rem;
+    font-size: 0.835rem;
+    line-height: 1.6;
+
+    summary {
+        font-size: 0.9rem;
+        cursor: pointer;
+    }
+
+    h4 {
+        margin-top: 0.75rem;
+    }
+
+    p {
+        margin-top: 0.4rem;
+        color: color.adjust($text-muted, $lightness: 15%);
+        white-space: pre-line;
+    }
+
+    &__score {
+        margin-left: 0.6rem;
+        font-weight: 700;
+        white-space: nowrap;
+        color: $accent;
+    }
+
+    p.mock-result__ratings {
+        font-size: 0.75rem;
+        color: $text-muted;
+    }
+}
+
+.mock-history {
+    width: 100%;
+
+    h3 {
+        font-size: 0.875rem;
+        margin-bottom: 0.6rem;
+    }
+
+    ul {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        list-style: none;
+    }
+
+    button {
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        width: 100%;
+        padding: 0.7rem 1rem;
+        background-color: $bg-panel;
+        border: 1px solid $border-color;
+        border-radius: 0.5rem;
+        color: $text-primary;
+        font: inherit;
+        font-size: 0.835rem;
+        cursor: pointer;
+
+        &:hover {
+            border-color: $accent;
+        }
+    }
+}
+
 // ── Small Screens ─────────────────────────────────────────────────────────────
 @media (max-width: 900px) {
     .interview-page {
