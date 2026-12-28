@@ -1,12 +1,16 @@
-const { GoogleGenAI } = require("@google/genai")
+const { GoogleGenAI, ThinkingLevel } = require("@google/genai")
 const { z } = require("zod")
 const HttpError = require("../utils/httpError")
 const log = require("../utils/log")
-const { GOOGLE_GENAI_API_KEY, GEMINI_MODEL } = require("../config/env")
+const { GOOGLE_GENAI_API_KEY, GEMINI_MODEL, GEMINI_FALLBACK_MODEL } = require("../config/env")
 
+// Two attempts of this length fit in the time that the website waits (AI_TIMEOUT
+// in the frontend).
 const ATTEMPT_TIMEOUT_MS = 90000
-const RETRY_WINDOW_MS = 45000
 const RETRY_DELAY_MS = 1500
+
+// The second attempt uses another model, because a busy model often stays busy.
+const MODELS = [ GEMINI_MODEL, GEMINI_FALLBACK_MODEL ]
 
 const ai = new GoogleGenAI({
     apiKey: GOOGLE_GENAI_API_KEY,
@@ -15,11 +19,12 @@ const ai = new GoogleGenAI({
 
 
 /**
- * Describes what went wrong. `retry` marks problems that often pass by themselves.
+ * Describes what went wrong. `retry` marks problems that a second attempt can solve.
  */
 function classify(err) {
+    // Google counts usage for each model, so the second one may still have room.
     if (err.status === 429) {
-        return { retry: false, status: 503, message: "The AI service is over its usage limit. Please try again in a few minutes." }
+        return { retry: true, status: 503, message: "The AI service is over its usage limit. Please try again in a few minutes." }
     }
 
     if (err.name === "UnusableAnswer") {
@@ -33,12 +38,14 @@ function classify(err) {
 }
 
 
-async function askOnce(system, data, schema) {
+async function askOnce(model, system, data, schema) {
     const response = await ai.models.generateContent({
-        model: GEMINI_MODEL,
+        model,
         contents: JSON.stringify(data),
         config: {
             systemInstruction: system,
+            // More thinking made a report take longer than the time limit.
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
             responseMimeType: "application/json",
             // Gemini ignores text lengths, so zod checks the whole answer below.
             responseJsonSchema: z.toJSONSchema(schema)
@@ -78,17 +85,18 @@ async function askGemini({ task, system, data, schema }) {
     const start = Date.now()
 
     for (let attempt = 1; ; attempt++) {
+        const model = MODELS[ attempt - 1 ]
+
         try {
-            const answer = await askOnce(system, data, schema)
-            log.info("ai_answered", { task, attempt, ms: Date.now() - start })
+            const answer = await askOnce(model, system, data, schema)
+            log.info("ai_answered", { task, model, attempt, ms: Date.now() - start })
             return answer
         } catch (err) {
             const { retry, status, message } = classify(err)
-            const ms = Date.now() - start
 
-            log.error("ai_failed", err, { task, attempt, aiStatus: err.status, ms })
+            log.error("ai_failed", err, { task, model, attempt, aiStatus: err.status, ms: Date.now() - start })
 
-            if (!retry || attempt === 2 || ms > RETRY_WINDOW_MS) {
+            if (!retry || attempt === MODELS.length) {
                 throw new HttpError(status, message)
             }
 

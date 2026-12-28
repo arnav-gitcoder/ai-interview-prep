@@ -14,9 +14,10 @@ services:
         sync: false
       - key: JWT_SECRET
         generateValue: true
-      # Check this with /api/ip after the first deployment. See DEPLOYMENT.md.
+      # Render puts three proxies in front of the app. Checked with /api/ip on
+      # 28 December 2026. See step 3 in DEPLOYMENT.md.
       - key: TRUST_PROXY
-        value: "1"
+        value: "3"
       # Caps the AI cost and the use of the free Gemini plan.
       - key: AI_DAILY_LIMIT_PER_USER
         value: "20"

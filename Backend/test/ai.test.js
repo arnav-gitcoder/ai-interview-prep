@@ -52,12 +52,12 @@ test("text from users stays out of the instructions", async () => {
     assert.equal(JSON.parse(contents[ 0 ].parts[ 0 ].text).resume, attack)
 })
 
-for (const problem of [ 500, 503, "broken", "cut" ]) {
-    test(`tries again after one bad reply (${problem})`, async () => {
+for (const problem of [ 429, 500, 503, 504, "broken", "cut" ]) {
+    test(`asks the second model after one bad reply (${problem})`, async () => {
         gemini.replies.push(problem)
 
         assert.equal((await ai.generateInterviewReport(candidate)).title, "React Developer")
-        assert.equal(gemini.requests.length, 2)
+        assert.deepEqual(gemini.requests.map((request) => request.model), [ "gemini-3.6-flash", "gemini-3.5-flash-lite" ])
     })
 }
 
@@ -68,11 +68,17 @@ test("gives up with a clear message after two bad replies", async () => {
     assert.equal(gemini.requests.length, 2)
 })
 
-for (const [ status, message ] of [ [ 429, /usage limit/ ], [ 400, /could not be reached/ ], [ 403, /could not be reached/ ] ]) {
+test("says so when both models are over their limit", async () => {
+    gemini.replies.push(429, 429)
+
+    await assert.rejects(ai.generateInterviewReport(candidate), { status: 503, message: /usage limit/ })
+})
+
+for (const status of [ 400, 403 ]) {
     test(`doesn't repeat a request that Gemini refused (${status})`, async () => {
         gemini.replies.push(status)
 
-        await assert.rejects(ai.generateInterviewReport(candidate), { message })
+        await assert.rejects(ai.generateInterviewReport(candidate), { message: /could not be reached/ })
         assert.equal(gemini.requests.length, 1)
     })
 }

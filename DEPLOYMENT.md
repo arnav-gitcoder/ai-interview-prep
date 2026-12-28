@@ -40,7 +40,8 @@ On another host, use at least 512 MB of memory, `/api/health` as the health chec
 | `TRUST_PROXY` | The number of proxies in front of the app. See step 3 |
 | `AI_DAILY_LIMIT_PER_USER` | Optional, 40 by default. `render.yaml` sets 20 |
 | `AI_DAILY_LIMIT_TOTAL` | Optional, 500 by default. `render.yaml` sets 200. This caps your daily AI cost |
-| `GEMINI_MODEL` | Optional, `gemini-3-flash-preview` by default. Run `npm run check:ai` again after a change |
+| `GEMINI_MODEL` | Optional, `gemini-3.6-flash` by default. Run `npm run check:ai` again after a change |
+| `GEMINI_FALLBACK_MODEL` | Optional, `gemini-3.5-flash-lite` by default. Used when the first model is slow or fails |
 
 The Dockerfile sets `NODE_ENV=production` and `CHROME_SANDBOX=false`. The app refuses to start in production while `CLIENT_URL` is empty, a localhost address or not HTTPS.
 
@@ -50,7 +51,7 @@ Never put these values in the code or in a chat. Enter them only in the host's s
 
 Rate limits count each visitor by address. The app sees the right address only if it knows how many proxies the host puts in front of it. Render doesn't document the number, so measure it:
 
-1. Start with `TRUST_PROXY=1` and open `https://your-site/api/ip`.
+1. On Render, use `TRUST_PROXY=3`, which `render.yaml` already sets. On another host, start with `TRUST_PROXY=1`. Then open `https://your-site/api/ip`.
 2. Compare it with your address on a site such as <https://whatismyipaddress.com>.
 3. If they differ, raise the number by one, deploy and look again. Stop at the first number that matches. A number that is too high lets visitors fake their address.
 

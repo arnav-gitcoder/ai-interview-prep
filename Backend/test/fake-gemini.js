@@ -64,7 +64,7 @@ function startFakeGemini() {
         const chunks = []
         for await (const chunk of req) chunks.push(chunk)
         const body = JSON.parse(Buffer.concat(chunks).toString())
-        state.requests.push(body)
+        state.requests.push({ ...body, model: req.url.match(/models\/([^:]+)/)[ 1 ] })
 
         const reply = state.replies.shift()
         res.setHeader("Content-Type", "application/json")
