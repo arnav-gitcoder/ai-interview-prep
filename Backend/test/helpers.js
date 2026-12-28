@@ -34,7 +34,7 @@ const ai = {
     evaluateAnswer: mock.method(aiService, "evaluateAnswer", async () => ({ score: 75 })),
     generateQuiz: mock.method(aiService, "generateQuiz", async () => [ { question: "new", options: [ "a", "b", "c", "d" ], correctIndex: 1, explanation: "e" } ]),
     askFollowUp: mock.method(aiService, "askFollowUp", async () => ({ reply: "Thanks.", followUp: "Why?" })),
-    reviewInterview: mock.method(aiService, "reviewInterview", async (questions) => ({
+    reviewInterview: mock.method(aiService, "reviewInterview", async ({ questions }) => ({
         score: 60, strengths: [], improvements: [ "i" ], questions: questions.map(() => ({ score: 60, comment: "c" }))
     })),
     generateResumePdf: mock.method(aiService, "generateResumePdf", async () => Buffer.from("%PDF-test"))

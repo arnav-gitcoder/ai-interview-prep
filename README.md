@@ -118,7 +118,7 @@ Gemini doesn't pick a score. It rates fixed criteria from 0 to 4 and gives a rea
 | Play a quiz round | None. The questions are stored with the plan |
 | Mock interview | Up to 6: a reaction to each of 5 answers, and the rating |
 
-`AI_DAILY_LIMIT_PER_USER` and `AI_DAILY_LIMIT_TOTAL` cap them per day.
+`AI_DAILY_LIMIT_PER_USER` and `AI_DAILY_LIMIT_TOTAL` cap them per day. Users see their requests left and tokens used on the home, plan and account pages. Your total at Google is on the [usage page of Google AI Studio](https://aistudio.google.com/usage).
 
 ## Put it online
 

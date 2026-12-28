@@ -80,6 +80,14 @@ interviewRouter.post("/mock-interviews/:mockInterviewId/finish", authMiddleware.
 
 
 /**
+ * @route GET /api/interview/usage
+ * @description get the AI requests left and the tokens used today.
+ * @access private
+ */
+interviewRouter.get("/usage", authMiddleware.authUser, interviewController.getUsageController)
+
+
+/**
  * @route GET /api/interview/
  * @description get all interview reports of logged in user.
  * @access private

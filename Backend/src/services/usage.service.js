@@ -3,12 +3,17 @@ const HttpError = require("../utils/httpError")
 const log = require("../utils/log")
 const { AI_DAILY_LIMIT_PER_USER, AI_DAILY_LIMIT_TOTAL } = require("../config/env")
 
-const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000
+const DAY_MS = 24 * 60 * 60 * 1000
+
+// A day starts and ends at midnight UTC.
+const today = () => new Date().toISOString().slice(0, 10)
+
+const newEntry = () => ({ expiresAt: new Date(Date.now() + 2 * DAY_MS) })
 
 async function addOne(key) {
     const add = () => usageModel.findOneAndUpdate(
         { _id: key },
-        { $inc: { count: 1 }, $setOnInsert: { expiresAt: new Date(Date.now() + TWO_DAYS_MS) } },
+        { $inc: { count: 1 }, $setOnInsert: newEntry() },
         { upsert: true, returnDocument: "after" }
     )
 
@@ -28,7 +33,7 @@ async function addOne(key) {
  * several servers. The site-wide limit caps the bill if someone opens many accounts.
  */
 async function useAiRequest(userId) {
-    const day = new Date().toISOString().slice(0, 10)
+    const day = today()
 
     if (await addOne(`${day}:${userId}`) > AI_DAILY_LIMIT_PER_USER) {
         throw new HttpError(429, `You have used today's ${AI_DAILY_LIMIT_PER_USER} AI requests. Please come back tomorrow.`)
@@ -40,4 +45,42 @@ async function useAiRequest(userId) {
     }
 }
 
-module.exports = { useAiRequest }
+/**
+ * @description Adds the tokens of one AI answer to the user's count for today.
+ */
+async function recordTokens(userId, tokens) {
+    try {
+        await usageModel.updateOne(
+            { _id: `${today()}:${userId}` },
+            { $inc: { tokens }, $setOnInsert: newEntry() },
+            { upsert: true }
+        )
+    } catch (err) {
+        // The user has their answer. A wrong count isn't worth losing it.
+        log.warn("tokens_not_recorded", { reason: err.name })
+    }
+}
+
+/**
+ * @description What a user has used today, and what is left.
+ */
+async function getUsage(userId) {
+    const day = today()
+    const entries = await usageModel.find({ _id: { $in: [ `${day}:${userId}`, `${day}:total` ] } }).lean()
+    const find = (name) => entries.find((entry) => entry._id === `${day}:${name}`)
+
+    const left = Math.min(
+        AI_DAILY_LIMIT_PER_USER - (find(userId)?.count ?? 0),
+        // The limit of the whole site can end the day earlier.
+        AI_DAILY_LIMIT_TOTAL - (find("total")?.count ?? 0)
+    )
+
+    return {
+        requestsLeft: Math.max(0, left),
+        requestLimit: AI_DAILY_LIMIT_PER_USER,
+        tokensUsed: find(userId)?.tokens ?? 0,
+        resetsAt: new Date(Date.parse(day) + DAY_MS)
+    }
+}
+
+module.exports = { useAiRequest, recordTokens, getUsage }

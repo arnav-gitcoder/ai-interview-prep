@@ -99,7 +99,7 @@ async function startMockInterviewController(req, res) {
 async function react(userId, { section, question, intention }, answer) {
     try {
         await useAiRequest(userId)
-        return await askFollowUp({ section, question, intention, answer })
+        return await askFollowUp({ userId, section, question, intention, answer })
     } catch (err) {
         log.warn("follow_up_skipped", { reason: err.name })
         return { reply: null, followUp: null }
@@ -160,7 +160,7 @@ async function finishMockInterviewController(req, res) {
         }
 
         await useAiRequest(req.user.id)
-        const feedback = await reviewInterview(questions)
+        const feedback = await reviewInterview({ userId: req.user.id, questions })
 
         await mockInterviewModel.updateOne({ _id: interview._id }, { $set: { questions, feedback } }, { runValidators: true })
         Object.assign(interview, { questions, feedback })

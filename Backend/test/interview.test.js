@@ -222,6 +222,26 @@ test("the daily limits stop requests before they reach the AI", async () => {
     assert.equal(ai.generateResumePdf.mock.callCount(), 0)
 })
 
+test("users see their own usage, and never more than the site has left", async () => {
+    const day = new Date().toISOString().slice(0, 10)
+    const getUsage = async (userId, entries) => {
+        mock.method(usageModel, "find", ({ _id }) => query(entries.filter((entry) => _id.$in.includes(entry._id))))
+        const res = await fetch(`${server.url}/api/interview/usage`, { headers: userId ? { Cookie: loginCookie(userId) } : {} })
+        return userId ? (await res.json()).usage : res.status
+    }
+    const own = { _id: `${day}:${OWNER}`, count: 7, tokens: 24000 }
+
+    assert.equal(await getUsage(null, []), 401)
+
+    const usage = await getUsage(OWNER, [ own, { _id: `${day}:total`, count: 100 } ])
+    assert.deepEqual([ usage.requestsLeft, usage.requestLimit, usage.tokensUsed ], [ 33, 40, 24000 ])
+    assert.ok(new Date(usage.resetsAt) > new Date())
+
+    assert.equal((await getUsage(STRANGER, [ own ])).tokensUsed, 0)
+    assert.equal((await getUsage(OWNER, [ own, { _id: `${day}:total`, count: 498 } ])).requestsLeft, 2)
+    assert.equal((await getUsage(OWNER, [ { ...own, count: 45 } ])).requestsLeft, 0)
+})
+
 test("bursts of AI requests are slowed down", async () => {
     const statuses = []
 

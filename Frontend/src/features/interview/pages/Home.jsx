@@ -5,6 +5,7 @@ import { useReports } from '../hooks/useReports'
 import { generateInterviewReport } from '../services/interview.api'
 import { getErrorMessage } from '../../../services/api'
 import { describeScore } from '../score'
+import AiUsage from '../components/AiUsage'
 import JobDescriptionInput from '../components/JobDescriptionInput'
 import ResumeDropzone from '../components/ResumeDropzone'
 
@@ -141,6 +142,8 @@ const Home = () => {
                     </button>
                 </div>
             </div>
+
+            <AiUsage />
 
             {/* Recent Reports List */}
             {reportsError && <p className='form-error' role='alert'>{reportsError}</p>}

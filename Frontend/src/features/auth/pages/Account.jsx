@@ -2,6 +2,7 @@ import { useState } from "react"
 import { Link } from "react-router"
 import { useAuth } from "../hooks/useAuth"
 import { getErrorMessage } from "../../../services/api"
+import AiUsage from "../../interview/components/AiUsage"
 import "../../../style/page.scss"
 
 const Account = () => {
@@ -28,6 +29,9 @@ const Account = () => {
             <h1>Your account</h1>
             <p>{user.username} ({user.email})</p>
             <p><Link to="/privacy">How we handle your data</Link></p>
+
+            <h2>AI usage</h2>
+            <AiUsage />
 
             <section className='danger-zone'>
                 <h2>Delete account</h2>

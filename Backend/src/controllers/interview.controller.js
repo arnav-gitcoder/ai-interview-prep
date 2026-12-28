@@ -2,7 +2,7 @@ const { z } = require("zod")
 const { generateInterviewReport, generateResumePdf, evaluateAnswer, generateQuiz } = require("../services/ai.service")
 const { extractResumeText, extractJobDescriptionText } = require("../services/resume.service")
 const { findOwnReport, deleteReport } = require("../services/report.service")
-const { useAiRequest } = require("../services/usage.service")
+const { useAiRequest, getUsage } = require("../services/usage.service")
 const interviewReportModel = require("../models/interviewReport.model")
 const practiceAnswerModel = require("../models/practiceAnswer.model")
 const mockInterviewModel = require("../models/mockInterview.model")
@@ -81,6 +81,7 @@ async function generateInterViewReportController(req, res) {
     await useAiRequest(req.user.id)
 
     const interViewReportByAi = await generateInterviewReport({
+        userId: req.user.id,
         resume,
         selfDescription,
         jobDescription
@@ -176,6 +177,7 @@ async function submitAnswerController(req, res) {
     try {
         await useAiRequest(req.user.id)
         feedback = await evaluateAnswer({
+            userId: req.user.id,
             section,
             question: item.question,
             intention: item.intention,
@@ -207,6 +209,7 @@ async function generateQuizController(req, res) {
     await useAiRequest(req.user.id)
 
     const newQuestions = await generateQuiz({
+        userId: req.user.id,
         resume,
         selfDescription,
         jobDescription,
@@ -235,7 +238,7 @@ async function generateResumePdfController(req, res) {
 
     await useAiRequest(req.user.id)
 
-    const pdfBuffer = await generateResumePdf({ resume, jobDescription, selfDescription })
+    const pdfBuffer = await generateResumePdf({ userId: req.user.id, resume, jobDescription, selfDescription })
 
     res.set({
         "Content-Type": "application/pdf",
@@ -245,7 +248,18 @@ async function generateResumePdfController(req, res) {
     res.send(Buffer.from(pdfBuffer))
 }
 
+/**
+ * @description Controller to get what the user has used of the AI today.
+ */
+async function getUsageController(req, res) {
+    res.status(200).json({
+        message: "AI usage fetched successfully.",
+        usage: await getUsage(req.user.id)
+    })
+}
+
 module.exports = {
+    getUsageController,
     generateQuizController,
     readJobDescriptionController,
     generateInterViewReportController,

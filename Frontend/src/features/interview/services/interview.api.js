@@ -1,4 +1,16 @@
 import { api, AI_TIMEOUT } from "../../../services/api"
+import { refreshUsage } from "../usage"
+
+/**
+ * Sends a request that uses the AI, and updates the usage shown on the page.
+ */
+async function postToAi(url, body, config) {
+    try {
+        return await api.post(url, body, { timeout: AI_TIMEOUT, ...config })
+    } finally {
+        refreshUsage()
+    }
+}
 
 
 /**
@@ -14,7 +26,7 @@ export const generateInterviewReport = async ({ jobDescription, selfDescription,
         formData.append("resume", resumeFile)
     }
 
-    const response = await api.post("/api/interview/", formData, { timeout: AI_TIMEOUT })
+    const response = await postToAi("/api/interview/", formData)
 
     return response.data
 
@@ -59,9 +71,7 @@ export const deleteInterviewReport = async (interviewId) => {
  * @description Service to save a practice answer and get feedback on it. section is "technical" or "behavioral".
  */
 export const submitAnswer = async ({ interviewId, section, questionIndex, answer }) => {
-    const response = await api.post(`/api/interview/report/${interviewId}/answers`, { section, questionIndex, answer }, {
-        timeout: AI_TIMEOUT
-    })
+    const response = await postToAi(`/api/interview/report/${interviewId}/answers`, { section, questionIndex, answer })
 
     return response.data
 }
@@ -71,7 +81,7 @@ export const submitAnswer = async ({ interviewId, section, questionIndex, answer
  * @description Service to write new quiz questions for a report. Returns all its quiz questions.
  */
 export const generateQuiz = async (interviewId) => {
-    const response = await api.post(`/api/interview/report/${interviewId}/quiz`, null, { timeout: AI_TIMEOUT })
+    const response = await postToAi(`/api/interview/report/${interviewId}/quiz`)
 
     return response.data.quizQuestions
 }
@@ -91,7 +101,7 @@ export const startMockInterview = async (interviewId) => {
  * @description Service to answer the current question of a mock interview. An empty answer skips it.
  */
 export const answerMockInterview = async ({ mockInterviewId, step, answer }) => {
-    const response = await api.post(`/api/interview/mock-interviews/${mockInterviewId}/answers`, { ...step, answer })
+    const response = await postToAi(`/api/interview/mock-interviews/${mockInterviewId}/answers`, { ...step, answer })
 
     return response.data.mockInterview
 }
@@ -101,7 +111,7 @@ export const answerMockInterview = async ({ mockInterviewId, step, answer }) => 
  * @description Service to end a mock interview and get it rated.
  */
 export const finishMockInterview = async (mockInterviewId) => {
-    const response = await api.post(`/api/interview/mock-interviews/${mockInterviewId}/finish`, null, { timeout: AI_TIMEOUT })
+    const response = await postToAi(`/api/interview/mock-interviews/${mockInterviewId}/finish`)
 
     return response.data.mockInterview
 }
@@ -121,10 +131,7 @@ export const getAllInterviewReports = async () => {
  * @description Service to generate resume pdf based on user self description, resume content and job description.
  */
 export const generateResumePdf = async ({ interviewReportId }) => {
-    const response = await api.post(`/api/interview/resume/pdf/${interviewReportId}`, null, {
-        responseType: "blob",
-        timeout: AI_TIMEOUT
-    })
+    const response = await postToAi(`/api/interview/resume/pdf/${interviewReportId}`, null, { responseType: "blob" })
 
     return response.data
 }

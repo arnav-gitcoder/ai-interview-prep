@@ -2,6 +2,7 @@ const { GoogleGenAI, ThinkingLevel } = require("@google/genai")
 const { z } = require("zod")
 const HttpError = require("../utils/httpError")
 const log = require("../utils/log")
+const { recordTokens } = require("./usage.service")
 const { GOOGLE_GENAI_API_KEY, GEMINI_MODEL, GEMINI_FALLBACK_MODEL } = require("../config/env")
 
 // The first model usually answers in seconds, so a long wait means that it is stuck.
@@ -44,7 +45,7 @@ function classify(err) {
 }
 
 
-async function askOnce({ model, timeout, thinkingLevel, system, data, schema }) {
+async function askOnce({ userId, model, timeout, thinkingLevel, system, data, schema }) {
     const response = await ai.models.generateContent({
         model,
         contents: JSON.stringify(data),
@@ -57,6 +58,13 @@ async function askOnce({ model, timeout, thinkingLevel, system, data, schema }) 
             responseJsonSchema: z.toJSONSchema(schema)
         }
     })
+
+    // Counted before the check, because Google counts unusable answers too.
+    const tokens = response.usageMetadata?.totalTokenCount
+
+    if (userId && tokens) {
+        await recordTokens(userId, tokens)
+    }
 
     let json
 
@@ -87,9 +95,11 @@ async function askOnce({ model, timeout, thinkingLevel, system, data, schema }) 
  * sent separately, and `data` as JSON, so that text in a resume can't pose as
  * instructions or close a section early.
  *
+ * The tokens are added to the count of `userId`, if there is one.
+ *
  * `quick` is for small tasks while the user waits: no thinking, and one short attempt.
  */
-async function askGemini({ task, system, data, schema, quick = false }) {
+async function askGemini({ userId, task, system, data, schema, quick = false }) {
     const attempts = quick ? [ ...QUICK_ATTEMPTS ] : [ ...ATTEMPTS ]
     // More thinking made a report take longer than the time limit.
     const thinkingLevel = quick ? ThinkingLevel.MINIMAL : ThinkingLevel.LOW
@@ -100,7 +110,7 @@ async function askGemini({ task, system, data, schema, quick = false }) {
         const attemptStart = Date.now()
 
         try {
-            const answer = await askOnce({ model, timeout, thinkingLevel, system, data, schema })
+            const answer = await askOnce({ userId, model, timeout, thinkingLevel, system, data, schema })
             log.info("ai_answered", { task, model, attempt, ms: Date.now() - start })
             return answer
         } catch (err) {

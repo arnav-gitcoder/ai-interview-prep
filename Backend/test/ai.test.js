@@ -1,4 +1,4 @@
-const { test, before, beforeEach, after } = require("node:test")
+const { test, before, beforeEach, after, mock } = require("node:test")
 const assert = require("node:assert/strict")
 const startFakeGemini = require("./fake-gemini")
 
@@ -124,11 +124,28 @@ test("the interviewer gets one try, so a slow AI never holds up the interview", 
 test("an interview score counts skipped questions as zero", async () => {
     const item = { section: "technical", question: "q", intention: "i", modelAnswer: "m", answer: "a", followUp: null, followUpAnswer: null }
 
-    const feedback = await ai.reviewInterview([ { ...item, answer: "" }, item ])
+    const feedback = await ai.reviewInterview({ questions: [ { ...item, answer: "" }, item ] })
 
     // (0 + 78) / 2
     assert.equal(feedback.score, 39)
     assert.deepEqual(feedback.questions.map(({ score }) => score), [ 0, 78 ])
     assert.match(feedback.questions[ 0 ].comment, /skipped/)
     assert.equal(JSON.parse(gemini.requests[ 0 ].contents[ 0 ].parts[ 0 ].text).answers.length, 1)
+})
+
+test("the tokens of every answer are counted, also of unusable ones", async () => {
+    const usageModel = require("../src/models/usage.model")
+    const updateOne = mock.method(usageModel, "updateOne", async () => {})
+    gemini.replies.push("broken")
+
+    await ai.generateInterviewReport({ ...candidate, userId: "u1" })
+
+    assert.deepEqual(updateOne.mock.calls.map(({ arguments: [ filter, update ] }) => [ filter._id.split(":")[ 1 ], update.$inc.tokens ]), [ [ "u1", 1500 ], [ "u1", 1500 ] ])
+})
+
+test("a failed token count doesn't lose the answer", async () => {
+    const usageModel = require("../src/models/usage.model")
+    mock.method(usageModel, "updateOne", async () => { throw new Error("database is down") })
+
+    assert.equal((await ai.generateInterviewReport({ ...candidate, userId: "u1" })).title, "React Developer")
 })

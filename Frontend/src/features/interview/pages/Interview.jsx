@@ -6,6 +6,7 @@ import { deleteInterviewReport, generateResumePdf } from '../services/interview.
 import { getErrorMessage } from '../../../services/api'
 import { describeScore } from '../score'
 import Loading from '../../../components/Loading'
+import AiUsage from '../components/AiUsage'
 import MockInterview from '../components/MockInterview'
 import PracticeAnswer from '../components/PracticeAnswer'
 import Quiz from '../components/Quiz'
@@ -188,6 +189,7 @@ const Interview = () => {
                         ))}
                     </div>
                     <div className='resume-download'>
+                    <AiUsage />
                     {downloadError && <p className='form-error' role='alert'>{downloadError}</p>}
                     <button
                         type='button'

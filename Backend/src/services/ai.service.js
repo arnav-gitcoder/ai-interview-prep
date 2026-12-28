@@ -77,9 +77,10 @@ Skill gaps: list only skills that the job description asks for.
 Preparation plan: write 7 days, starting with the most important gaps.`
 
 
-async function generateInterviewReport({ resume, selfDescription, jobDescription }) {
+async function generateInterviewReport({ userId, resume, selfDescription, jobDescription }) {
 
     const report = await askGemini({
+        userId,
         task: "report",
         system: REPORT_INSTRUCTIONS,
         data: { resume, selfDescription, jobDescription },
@@ -143,9 +144,10 @@ ${UNTRUSTED_DATA_RULES}
 ${ANSWER_RATING_RULES}`
 
 
-async function evaluateAnswer({ section, question, intention, modelAnswer, answer }) {
+async function evaluateAnswer({ userId, section, question, intention, modelAnswer, answer }) {
 
     const feedback = await askGemini({
+        userId,
         task: "feedback",
         system: FEEDBACK_INSTRUCTIONS,
         data: { questionType: section, question, intention, modelAnswer, candidateAnswer: answer },
@@ -181,9 +183,10 @@ ${UNTRUSTED_DATA_RULES}
 const hasDifferentOptions = ({ options }) => new Set(options.map((option) => option.toLowerCase())).size === options.length
 
 
-async function generateQuiz({ resume, selfDescription, jobDescription, earlierQuestions }) {
+async function generateQuiz({ userId, resume, selfDescription, jobDescription, earlierQuestions }) {
 
     const { questions } = await askGemini({
+        userId,
         task: "quiz",
         system: QUIZ_INSTRUCTIONS,
         data: { resume, selfDescription, jobDescription, earlierQuestions },
@@ -211,9 +214,10 @@ ${UNTRUSTED_DATA_RULES}
 - Address the candidate as "you". Never ask about age, family, health, religion or any other personal characteristic.`
 
 
-async function askFollowUp({ section, question, intention, answer }) {
+async function askFollowUp({ userId, section, question, intention, answer }) {
 
     const { reply, followUp } = await askGemini({
+        userId,
         task: "follow_up",
         system: FOLLOW_UP_INSTRUCTIONS,
         data: { questionType: section, question, intention, candidateAnswer: answer },
@@ -251,10 +255,11 @@ const SKIPPED = { relevance: 0, substance: 0, detail: 0, structure: 0, comment: 
 /**
  * Rates all answers in one request. Skipped questions get zero without the AI.
  */
-async function reviewInterview(questions) {
+async function reviewInterview({ userId, questions }) {
     const answered = questions.filter((item) => item.answer)
 
     const review = await askGemini({
+        userId,
         task: "review",
         system: REVIEW_INSTRUCTIONS,
         data: {
@@ -301,8 +306,9 @@ ${HONESTY_RULES}
 - Aim for 1-2 pages when converted to PDF. Focus on quality rather than quantity.`
 
 
-async function generateResumeHtml({ resume, selfDescription, jobDescription }) {
+async function generateResumeHtml({ userId, resume, selfDescription, jobDescription }) {
     const { html } = await askGemini({
+        userId,
         task: "resume",
         system: RESUME_INSTRUCTIONS,
         data: { resume, selfDescription, jobDescription },

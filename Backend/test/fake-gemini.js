@@ -97,7 +97,7 @@ function startFakeGemini() {
         const answer = state.answers.shift() ?? answers[ taskOf(schema) ](state.url, schema)
         const text = reply === "cut" ? JSON.stringify(answer).slice(0, 50) : JSON.stringify(reply === "broken" ? {} : answer)
 
-        res.end(JSON.stringify({ candidates: [ { content: { role: "model", parts: [ { text } ] }, finishReason: reply === "cut" ? "MAX_TOKENS" : "STOP" } ] }))
+        res.end(JSON.stringify({ candidates: [ { content: { role: "model", parts: [ { text } ] }, finishReason: reply === "cut" ? "MAX_TOKENS" : "STOP" } ], usageMetadata: { totalTokenCount: 1500 } }))
     })
 
     return new Promise((resolve) => {

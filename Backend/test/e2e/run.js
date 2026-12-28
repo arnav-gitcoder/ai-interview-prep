@@ -147,15 +147,18 @@ async function clickThrough(browser, gemini) {
         const openPlan = async () => { await page.reload(); await sees("Fair match") }
 
         await register("meera")
+        check("a new user has all AI requests left", await sees("40 of 40 AI requests left today") && await sees("0 tokens used"))
         await fill(".panel--left textarea", "React job")
         await fill("#selfDescription", "Two years of React")
         await press("Generate My")
         await sees("Fair match")
 
         // Quiz
+        check("the usage counts the plan", await sees("39 of 40 AI requests left today") && await sees("1,500 tokens used"))
         await press("Quick Practice")
         await press("Start quiz")
         await sees("Question 1 of 10")
+        check("the usage updates without a reload", await sees("38 of 40 AI requests left today") && await sees("3,000 tokens used"))
         const asked = new Set()
         const positions = new Set()
         for (let i = 1; i <= 10; i++) {
