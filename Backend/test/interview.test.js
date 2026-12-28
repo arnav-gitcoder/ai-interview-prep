@@ -253,9 +253,18 @@ test("bursts of AI requests are slowed down", async () => {
     assert.equal(statuses[ 30 ], 429)
 })
 
+test("a full job description with line breaks fits", async () => {
+    // Browsers send every line break in a form as two characters.
+    const jobDescription = "line of text here!!\n".repeat(999) + "a".repeat(20)
+
+    assert.equal(jobDescription.length, 20000)
+    assert.equal((await createReport({ jobDescription, selfDescription: "me" })).status, 201)
+    assert.equal(ai.generateInterviewReport.mock.calls[ 0 ].arguments[ 0 ].jobDescription, jobDescription)
+})
+
 const rejected = [
     [ "no job description", 400, () => ({ selfDescription: "me" }) ],
-    [ "a job description over 10000 characters", 400, () => ({ jobDescription: "a".repeat(10001), selfDescription: "me" }) ],
+    [ "a job description over 20000 characters", 400, () => ({ jobDescription: "a".repeat(20001), selfDescription: "me" }) ],
     [ "neither resume nor self description", 400, () => ({ jobDescription: "job" }) ],
     [ "a file that is not a resume", 400, () => ({ jobDescription: "job", file: "hello" }) ],
     [ "a damaged PDF", 400, () => ({ jobDescription: "job", file: "%PDF-1.4 broken" }) ],

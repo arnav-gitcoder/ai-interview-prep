@@ -8,6 +8,7 @@ const fs = require("node:fs")
 const os = require("node:os")
 const path = require("node:path")
 const { spawn } = require("node:child_process")
+const JSZip = require("jszip")
 const mongoose = require("mongoose")
 const puppeteer = require("puppeteer")
 const startFakeGemini = require("../fake-gemini")
@@ -31,6 +32,18 @@ let failed = 0
 function check(name, passed) {
     console.log(`${passed ? "PASS" : "FAIL"}  ${name}`)
     if (!passed) failed++
+}
+
+/** A DOCX file with more text than the job description box takes. */
+async function longDocx() {
+    const zip = await JSZip.loadAsync(fs.readFileSync(path.join(FIXTURES, "resume.docx")))
+    const xml = await zip.file("word/document.xml").async("string")
+    const lines = "<w:p><w:r><w:t>Own the security roadmap and report to leadership.</w:t></w:r></w:p>".repeat(450)
+    zip.file("word/document.xml", xml.replace("<w:body>", `<w:body>${lines}`))
+
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "e2e-")), "long.docx")
+    fs.writeFileSync(file, await zip.generateAsync({ type: "nodebuffer" }))
+    return file
 }
 
 async function startSite(gemini) {
@@ -106,7 +119,7 @@ async function clickThrough(browser, gemini) {
 
     const fill = async (selector, text) => {
         const input = await page.waitForSelector(selector)
-        await input.click({ count: 3 })
+        await input.evaluate((el) => { el.focus(); el.select() })
         await input.type(text)
     }
 
@@ -414,7 +427,7 @@ async function clickThrough(browser, gemini) {
     await press("Generate My")
     check("a missing job description shows a message", await sees("Please add a job description"))
     await fill(".panel--left textarea", "Senior React role")
-    check("the counter counts", await sees("17 / 10000"))
+    check("the counter counts", await sees("17 / 20000"))
     await press("Generate My")
     check("a missing profile shows a message", await sees("upload a resume or write"))
     const jobUpload = await page.waitForSelector("input[aria-label='Upload job description']")
@@ -425,7 +438,10 @@ async function clickThrough(browser, gemini) {
     await jobUpload.uploadFile(path.join(FIXTURES, "resume.docx"))
     check("a job description file fills in the text", await sees("Filled in from resume.docx") && (await jobText()).includes("Asha Rao, React developer"))
     await checkSizes("job-file")
-    await fill(".panel--left textarea", "Senior React role")
+    await jobUpload.uploadFile(await longDocx())
+    check("a very long job description file fills the box", await sees("Only the first 20000 characters") && await sees("20000 / 20000"))
+    const longText = await jobText()
+    await checkSizes("job-file-long")
     const upload = await page.waitForSelector(".dropzone__input")
     await upload.uploadFile(path.join(FIXTURES, "../helpers.js"))
     check("a wrong file type is refused", await sees("choose a PDF or DOCX"))
@@ -433,7 +449,8 @@ async function clickThrough(browser, gemini) {
     gemini.replies.push(429, 429)
     await press("Generate My")
     check("an AI failure shows a message", await sees("over its usage limit"))
-    check("the form keeps its text after a failure", await page.$eval(".panel--left textarea", (el) => el.value) === "Senior React role")
+    check("the form keeps its text after a failure", longText.length === 20000 && await jobText() === longText)
+    await fill(".panel--left textarea", "Senior React role")
     gemini.replies.push("broken")
     await press("Generate My")
     check("one bad AI answer is repeated unnoticed", await sees("Fair match"))

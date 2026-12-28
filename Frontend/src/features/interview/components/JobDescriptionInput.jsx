@@ -3,7 +3,7 @@ import { readJobDescription } from '../services/interview.api'
 import { getErrorMessage } from '../../../services/api'
 import { findFileProblem } from '../file'
 
-const MAX_CHARS = 10000
+const MAX_CHARS = 20000
 
 /**
  * The job description, typed or filled in from a file. `reading` is true while a

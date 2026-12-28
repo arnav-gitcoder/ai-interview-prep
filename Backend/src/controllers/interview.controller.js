@@ -20,11 +20,15 @@ const WITHOUT_PRIVATE_TEXT = "-resume -selfDescription -jobDescription -user -__
 const MAX_MOCK_INTERVIEWS = 10
 const MAX_CHALLENGES = 10
 
+// Browsers send every line break in a form as two characters. Counting both would
+// refuse a text that fits in the box.
+const joinLineBreaks = (text) => text.replaceAll("\r\n", "\n")
+
 const reportRequestSchema = z.object({
-    jobDescription: z.string("Please add a job description.").trim()
+    jobDescription: z.string("Please add a job description.").trim().overwrite(joinLineBreaks)
         .min(1, "Please add a job description.")
-        .max(10000, "The job description can have at most 10000 characters."),
-    selfDescription: z.string("The self description must be text.").trim()
+        .max(20000, "The job description can have at most 20000 characters."),
+    selfDescription: z.string("The self description must be text.").trim().overwrite(joinLineBreaks)
         .max(5000, "The self description can have at most 5000 characters.")
         .default("")
 })
