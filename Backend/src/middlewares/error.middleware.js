@@ -16,7 +16,7 @@ function toHttpError(err) {
 
     if (err instanceof multer.MulterError) {
         return err.code === "LIMIT_FILE_SIZE"
-            ? new HttpError(413, `The resume must be smaller than ${MAX_FILE_SIZE_MB} MB.`)
+            ? new HttpError(413, `The file must be smaller than ${MAX_FILE_SIZE_MB} MB.`)
             : new HttpError(400, "The upload could not be read. Please try again.")
     }
 

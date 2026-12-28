@@ -8,7 +8,7 @@ const Privacy = () => (
         <h2>What we keep</h2>
         <ul>
             <li>Your username, email address and password. The password is stored only in a scrambled form that can't be turned back.</li>
-            <li>The text of the resumes, self-descriptions and job descriptions you submit. The resume file itself is not kept.</li>
+            <li>The text of the resumes, self-descriptions and job descriptions you submit. The files themselves are not kept.</li>
             <li>Your interview plans, practice answers and feedback.</li>
             <li>One cookie that keeps you logged in for up to 24 hours. We don't use tracking or advertising cookies.</li>
         </ul>

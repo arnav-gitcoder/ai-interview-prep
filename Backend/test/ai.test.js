@@ -57,7 +57,7 @@ for (const problem of [ 429, 500, 503, 504, "broken", "cut" ]) {
         gemini.replies.push(problem)
 
         assert.equal((await ai.generateInterviewReport(candidate)).title, "React Developer")
-        assert.deepEqual(gemini.requests.map((request) => request.model), [ "gemini-3.6-flash", "gemini-3.5-flash-lite" ])
+        assert.deepEqual(gemini.requests.map((request) => request.model), [ "gemini-3.5-flash-lite", "gemini-3.6-flash" ])
     })
 }
 

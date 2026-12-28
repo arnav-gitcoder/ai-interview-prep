@@ -4,7 +4,7 @@ const HttpError = require("../utils/httpError")
 const createLimiter = require("../utils/limiter")
 const log = require("../utils/log")
 
-const MAX_RESUME_CHARS = 30000
+const MAX_CHARS = 30000
 const TIMEOUT_MS = 15000
 const MAX_HEAP_MB = 256
 const MAX_MEMORY_GROWTH_BYTES = 200 * 1024 * 1024
@@ -16,7 +16,7 @@ const limit = createLimiter({ running: 2, waiting: 10 })
  * Detects the type from the first bytes of the file, because a file's name and
  * type can be wrong. A DOCX file is a zip archive, which starts with "PK".
  */
-function detectType(buffer) {
+function detectType(buffer, name) {
     if (buffer.subarray(0, 1024).includes("%PDF-")) {
         return "pdf"
     }
@@ -25,7 +25,7 @@ function detectType(buffer) {
         return "docx"
     }
 
-    throw new HttpError(400, "Please upload your resume as a PDF or DOCX file.")
+    throw new HttpError(400, `Please upload your ${name} as a PDF or DOCX file.`)
 }
 
 
@@ -38,7 +38,7 @@ function readInWorker(type, buffer) {
         const worker = new Worker(path.join(__dirname, "resume.worker.js"), {
             workerData: { type, bytes: Uint8Array.from(buffer) },
             resourceLimits: { maxOldGenerationSizeMb: MAX_HEAP_MB },
-            // Resume text must not reach the logs through library warnings.
+            // The text must not reach the logs through library warnings.
             stdout: true,
             stderr: true
         })
@@ -71,25 +71,34 @@ function readInWorker(type, buffer) {
 
 
 /**
- * @description Extracts the text of a PDF or DOCX resume.
+ * Extracts the text of a PDF or DOCX file. `name` says in messages what the file is.
  */
-async function extractResumeText(buffer) {
-    const type = detectType(buffer)
+async function extractText(buffer, name) {
+    const type = detectType(buffer, name)
 
     const text = await limit(async () => {
         try {
             return (await readInWorker(type, buffer)).trim()
         } catch (err) {
-            log.warn("resume_unreadable", { type, bytes: buffer.length, reason: err.message })
-            throw new HttpError(400, "This resume could not be opened. It may be damaged, password protected or too complex. Try saving it as a new PDF.")
+            log.warn("file_unreadable", { name, type, bytes: buffer.length, reason: err.message })
+            throw new HttpError(400, `This ${name} could not be opened. It may be damaged, password protected or too complex. Try saving it as a new PDF.`)
         }
     })
 
     if (!text) {
-        throw new HttpError(400, "No text was found in this resume. If it is a scan, please upload a version with selectable text.")
+        throw new HttpError(400, `No text was found in this ${name}. If it is a scan, please upload a version with selectable text.`)
     }
 
-    return text.slice(0, MAX_RESUME_CHARS)
+    return text.slice(0, MAX_CHARS)
 }
 
-module.exports = { extractResumeText }
+const extractResumeText = (buffer) => extractText(buffer, "resume")
+
+/**
+ * The user reads and edits this text, so large gaps between lines are closed.
+ */
+const extractJobDescriptionText = async (buffer) => (
+    (await extractText(buffer, "job description")).replace(/[^\S\n]+$/gm, "").replace(/\n{3,}/g, "\n\n")
+)
+
+module.exports = { extractResumeText, extractJobDescriptionText }

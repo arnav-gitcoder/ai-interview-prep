@@ -40,8 +40,8 @@ On another host, use at least 512 MB of memory, `/api/health` as the health chec
 | `TRUST_PROXY` | The number of proxies in front of the app. See step 3 |
 | `AI_DAILY_LIMIT_PER_USER` | Optional, 40 by default. `render.yaml` sets 20 |
 | `AI_DAILY_LIMIT_TOTAL` | Optional, 500 by default. `render.yaml` sets 200. This caps your daily AI cost |
-| `GEMINI_MODEL` | Optional, `gemini-3.6-flash` by default. Run `npm run check:ai` again after a change |
-| `GEMINI_FALLBACK_MODEL` | Optional, `gemini-3.5-flash-lite` by default. Used when the first model is slow or fails |
+| `GEMINI_MODEL` | Optional, `gemini-3.5-flash-lite` by default. On the free Gemini plan it wrote a report in 11 seconds, while `gemini-3.6-flash` took over 90. Run `npm run check:ai` again after a change |
+| `GEMINI_FALLBACK_MODEL` | Optional, `gemini-3.6-flash` by default. Used when the first model is slow or fails |
 
 The Dockerfile sets `NODE_ENV=production` and `CHROME_SANDBOX=false`. The app refuses to start in production while `CLIENT_URL` is empty, a localhost address or not HTTPS.
 

@@ -1,7 +1,7 @@
 const mongoose = require("mongoose")
 const { z } = require("zod")
 const { generateInterviewReport, generateResumePdf, evaluateAnswer } = require("../services/ai.service")
-const { extractResumeText } = require("../services/resume.service")
+const { extractResumeText, extractJobDescriptionText } = require("../services/resume.service")
 const { deleteReport } = require("../services/report.service")
 const { useAiRequest } = require("../services/usage.service")
 const interviewReportModel = require("../models/interviewReport.model")
@@ -15,7 +15,7 @@ const WITHOUT_PRIVATE_TEXT = "-resume -selfDescription -jobDescription -user -__
 const reportRequestSchema = z.object({
     jobDescription: z.string("Please add a job description.").trim()
         .min(1, "Please add a job description.")
-        .max(5000, "The job description can have at most 5000 characters."),
+        .max(10000, "The job description can have at most 10000 characters."),
     selfDescription: z.string("The self description must be text.").trim()
         .max(5000, "The self description can have at most 5000 characters.")
         .default("")
@@ -55,6 +55,23 @@ const withAllLists = (interviewReport) => ({
     preparationPlan: [],
     ...interviewReport
 })
+
+
+/**
+ * @description Controller to read the text of a job description file. Nothing is
+ * stored: the text goes back into the form, where the user can check and edit it.
+ */
+async function readJobDescriptionController(req, res) {
+
+    if (!req.file) {
+        throw new HttpError(400, "Please choose a PDF or DOCX file.")
+    }
+
+    res.status(200).json({
+        message: "Job description read successfully.",
+        text: await extractJobDescriptionText(req.file.buffer)
+    })
+}
 
 
 /**
@@ -205,6 +222,7 @@ async function generateResumePdfController(req, res) {
 }
 
 module.exports = {
+    readJobDescriptionController,
     generateInterViewReportController,
     getInterviewReportByIdController,
     getAllInterviewReportsController,

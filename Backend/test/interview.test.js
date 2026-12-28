@@ -105,6 +105,41 @@ for (const name of [ "resume.pdf", "resume.docx" ]) {
     })
 }
 
+function readJobDescription(userId, file) {
+    const body = new FormData()
+    if (file) body.append("jobDescription", new Blob([ file ]), "job.pdf")
+
+    return fetch(`${server.url}/api/interview/job-description`, {
+        method: "POST",
+        headers: userId ? { Cookie: loginCookie(userId) } : {},
+        body
+    })
+}
+
+for (const name of [ "resume.pdf", "resume.docx" ]) {
+    test(`the text of a job description file comes back without using the AI (${name})`, async () => {
+        const res = await readJobDescription(OWNER, fixture(name))
+
+        assert.equal(res.status, 200)
+        assert.match((await res.json()).text, /Asha Rao, React developer/)
+        assert.equal(ai.generateInterviewReport.mock.callCount(), 0)
+    })
+}
+
+test("a job description file needs a login and a readable file", async () => {
+    assert.equal((await readJobDescription(null, fixture("resume.pdf"))).status, 401)
+
+    for (const file of [ null, "hello", "%PDF-1.4 broken", await bigDocx(), fixture("blank.pdf") ]) {
+        const res = await readJobDescription(OWNER, file)
+        const { message } = await res.json()
+
+        assert.equal(res.status, 400)
+        assert.doesNotMatch(message, /resume/)
+    }
+
+    assert.equal((await readJobDescription(OWNER, Buffer.alloc(5 * 1024 * 1024 + 1))).status, 413)
+})
+
 const send = (method, path, userId, body) => fetch(`${server.url}/api/interview${path}`, {
     method,
     headers: { "Content-Type": "application/json", Cookie: loginCookie(userId) },
@@ -182,6 +217,7 @@ test("bursts of AI requests are slowed down", async () => {
 
 const rejected = [
     [ "no job description", 400, () => ({ selfDescription: "me" }) ],
+    [ "a job description over 10000 characters", 400, () => ({ jobDescription: "a".repeat(10001), selfDescription: "me" }) ],
     [ "neither resume nor self description", 400, () => ({ jobDescription: "job" }) ],
     [ "a file that is not a resume", 400, () => ({ jobDescription: "job", file: "hello" }) ],
     [ "a damaged PDF", 400, () => ({ jobDescription: "job", file: "%PDF-1.4 broken" }) ],

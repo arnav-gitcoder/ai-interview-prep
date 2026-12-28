@@ -16,6 +16,13 @@ const interviewRouter = express.Router()
 interviewRouter.post("/", authMiddleware.authUser, aiLimiter, upload.single("resume"), interviewController.generateInterViewReportController)
 
 /**
+ * @route POST /api/interview/job-description
+ * @description read the text of a job description file (PDF or DOCX), without using the AI.
+ * @access private
+ */
+interviewRouter.post("/job-description", authMiddleware.authUser, aiLimiter, upload.single("jobDescription"), interviewController.readJobDescriptionController)
+
+/**
  * @route GET /api/interview/report/:interviewId
  * @description get interview report by interviewId.
  * @access private

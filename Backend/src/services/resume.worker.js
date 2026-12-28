@@ -1,4 +1,4 @@
-// Reads one resume in a separate thread. See resume.service.js.
+// Reads one resume or job description in a separate thread. See resume.service.js.
 const { parentPort, workerData } = require("node:worker_threads")
 const JSZip = require("jszip")
 const mammoth = require("mammoth")

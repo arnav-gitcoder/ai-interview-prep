@@ -35,7 +35,7 @@ const registerLimiter = createRateLimit("Too many sign-ups from this network. Pl
 })
 
 /**
- * Smooths out bursts of AI requests. Runs after authUser and counts per account.
+ * Smooths out bursts of AI requests and file reading. Runs after authUser and counts per account.
  * The daily limits, which control the cost, are in usage.service.js.
  */
 const aiLimiter = createRateLimit("You are sending requests too quickly. Please wait a minute.", {

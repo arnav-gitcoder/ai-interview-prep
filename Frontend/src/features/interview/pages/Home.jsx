@@ -5,6 +5,7 @@ import { useReports } from '../hooks/useReports'
 import { generateInterviewReport } from '../services/interview.api'
 import { getErrorMessage } from '../../../services/api'
 import { describeScore } from '../score'
+import JobDescriptionInput from '../components/JobDescriptionInput'
 import ResumeDropzone from '../components/ResumeDropzone'
 
 const MAX_CHARS = 5000
@@ -15,6 +16,7 @@ const Home = () => {
     const [ jobDescription, setJobDescription ] = useState("")
     const [ selfDescription, setSelfDescription ] = useState("")
     const [ resumeFile, setResumeFile ] = useState(null)
+    const [ readingFile, setReadingFile ] = useState(false)
     const [ generating, setGenerating ] = useState(false)
     const [ error, setError ] = useState("")
 
@@ -64,15 +66,12 @@ const Home = () => {
                             <h2>Target Job Description</h2>
                             <span className='badge badge--required'>Required</span>
                         </div>
-                        <textarea
+                        <JobDescriptionInput
                             value={jobDescription}
-                            onChange={(e) => { setJobDescription(e.target.value) }}
-                            aria-label='Target job description'
-                            className='panel__textarea'
-                            placeholder={`Paste the full job description here...\ne.g. 'Senior Frontend Engineer at Google requires proficiency in React, TypeScript, and large-scale system design...'`}
-                            maxLength={MAX_CHARS}
+                            onChange={setJobDescription}
+                            reading={readingFile}
+                            onReadingChange={setReadingFile}
                         />
-                        <div className='char-counter'>{jobDescription.length} / {MAX_CHARS} chars</div>
                     </div>
 
                     {/* Vertical Divider */}
@@ -135,7 +134,7 @@ const Home = () => {
                     <button
                         type='button'
                         onClick={handleGenerateReport}
-                        disabled={generating}
+                        disabled={generating || readingFile}
                         className='generate-btn'>
                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 17l-6.2 4.3 2.4-7.4L2 9.4h7.6z" /></svg>
                         {generating ? "Generating, please wait..." : "Generate My Interview Strategy"}

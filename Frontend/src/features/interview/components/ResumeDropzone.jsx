@@ -1,18 +1,5 @@
 import { useRef, useState } from 'react'
-
-const MAX_FILE_SIZE_MB = 5
-
-function findProblem(file) {
-    if (!/\.(pdf|docx)$/i.test(file.name)) {
-        return "Please choose a PDF or DOCX file."
-    }
-
-    if (file.size > MAX_FILE_SIZE_MB * 1024 * 1024) {
-        return `The resume must be smaller than ${MAX_FILE_SIZE_MB} MB.`
-    }
-
-    return ""
-}
+import { findFileProblem, MAX_FILE_SIZE_MB } from '../file'
 
 const ResumeDropzone = ({ file, onChange }) => {
     const inputRef = useRef(null)
@@ -25,7 +12,7 @@ const ResumeDropzone = ({ file, onChange }) => {
 
         if (!chosen) return
 
-        const problem = findProblem(chosen)
+        const problem = findFileProblem(chosen)
         setError(problem)
         if (!problem) onChange(chosen)
     }

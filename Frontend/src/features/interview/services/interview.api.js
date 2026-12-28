@@ -22,6 +22,20 @@ export const generateInterviewReport = async ({ jobDescription, selfDescription,
 
 
 /**
+ * @description Service to read the text of a job description file.
+ */
+export const readJobDescription = async (file) => {
+
+    const formData = new FormData()
+    formData.append("jobDescription", file)
+
+    const response = await api.post("/api/interview/job-description", formData)
+
+    return response.data.text
+}
+
+
+/**
  * @description Service to get interview report by interviewId.
  */
 export const getInterviewReportById = async (interviewId) => {
