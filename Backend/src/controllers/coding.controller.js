@@ -1,7 +1,7 @@
 const mongoose = require("mongoose")
 const { z } = require("zod")
 const { generateCodingProblem, evaluateCode } = require("../services/ai.service")
-const { findOwnReport } = require("../services/report.service")
+const { findOwnReport, createForReport } = require("../services/report.service")
 const { useAiRequest } = require("../services/usage.service")
 const codingChallengeModel = require("../models/codingChallenge.model")
 const HttpError = require("../utils/httpError")
@@ -50,7 +50,7 @@ async function createChallengeController(req, res) {
         earlierProblems: earlier.map(({ title }) => title)
     })
 
-    const challenge = await codingChallengeModel.create({ user: req.user.id, report: _id, language, difficulty, ...problem })
+    const challenge = await createForReport(codingChallengeModel, { user: req.user.id, report: _id, language, difficulty, ...problem })
 
     res.status(201).json({
         message: "Coding problem written.",

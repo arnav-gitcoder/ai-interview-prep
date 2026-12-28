@@ -273,3 +273,23 @@ for (const [ name, status, fields ] of rejected) {
         assert.equal(ai.generateInterviewReport.mock.callCount(), 0)
     })
 }
+
+test("a plan isn't saved when its account was deleted while the AI was working", async () => {
+    const create = mock.method(reportModel, "create", async () => assert.fail("saved"))
+    const exists = userModel.exists
+    ai.generateInterviewReport.mock.mockImplementationOnce(async () => {
+        userModel.exists = async () => null
+        return {}
+    })
+
+    try {
+        assert.equal((await createReport({ jobDescription: "job", selfDescription: "me" })).status, 401)
+    } finally {
+        userModel.exists = exists
+    }
+    assert.equal(create.mock.callCount(), 0)
+})
+
+test("broken addresses and old page files are not server errors", async () => {
+    assert.equal((await fetch(`${server.url}/api/interview/report/%`, { headers: { Cookie: loginCookie(OWNER) } })).status, 400)
+})

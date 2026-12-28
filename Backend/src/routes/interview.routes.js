@@ -5,7 +5,7 @@ const mockInterviewController = require("../controllers/mockInterview.controller
 const quizController = require("../controllers/quiz.controller")
 const codingController = require("../controllers/coding.controller")
 const { upload } = require("../middlewares/file.middleware")
-const { aiLimiter } = require("../middlewares/rateLimit.middleware")
+const { aiLimiter, quizResultLimiter } = require("../middlewares/rateLimit.middleware")
 
 const interviewRouter = express.Router()
 
@@ -62,7 +62,7 @@ interviewRouter.post("/report/:interviewId/quiz", authMiddleware.authUser, aiLim
  * @description save a finished quiz round, expects answers with questionId and option.
  * @access private
  */
-interviewRouter.post("/report/:interviewId/quiz-results", authMiddleware.authUser, quizController.saveQuizResultController)
+interviewRouter.post("/report/:interviewId/quiz-results", authMiddleware.authUser, quizResultLimiter, quizController.saveQuizResultController)
 
 
 /**

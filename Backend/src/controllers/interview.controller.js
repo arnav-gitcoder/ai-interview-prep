@@ -5,6 +5,7 @@ const { findOwnReport, deleteReport } = require("../services/report.service")
 const { useAiRequest, getUsage } = require("../services/usage.service")
 const { getProgress } = require("../services/progress.service")
 const interviewReportModel = require("../models/interviewReport.model")
+const userModel = require("../models/user.model")
 const practiceAnswerModel = require("../models/practiceAnswer.model")
 const mockInterviewModel = require("../models/mockInterview.model")
 const codingChallengeModel = require("../models/codingChallenge.model")
@@ -88,6 +89,11 @@ async function generateInterViewReportController(req, res) {
         selfDescription,
         jobDescription
     })
+
+    // The AI can take minutes, and the user may have deleted the account in that time.
+    if (!await userModel.exists({ _id: req.user.id })) {
+        throw new HttpError(401, "This account was deleted.")
+    }
 
     const { _id } = await interviewReportModel.create({
         ...interViewReportByAi,

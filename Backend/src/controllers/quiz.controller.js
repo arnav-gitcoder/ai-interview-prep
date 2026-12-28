@@ -51,7 +51,11 @@ async function generateQuizController(req, res) {
         { _id },
         { $push: { quizQuestions: { $each: newQuestions, $slice: -MAX_QUIZ_QUESTIONS } } },
         { returnDocument: "after", runValidators: true }
-    ).select("quizQuestions").orFail()
+    ).select("quizQuestions")
+
+    if (!updated) {
+        throw new HttpError(404, "Interview report not found.")
+    }
 
     res.status(201).json({
         message: "Quiz questions written.",

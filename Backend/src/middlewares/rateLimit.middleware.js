@@ -53,4 +53,14 @@ const aiLimiter = createRateLimit("You are sending requests too quickly. Please 
     keyGenerator: (req) => req.user.id
 })
 
-module.exports = { apiLimiter, passwordLimiter, registerLimiter, resetMailLimiter, aiLimiter }
+/**
+ * Keeps one account from filling the database with quiz results, which use no AI
+ * requests. Runs after authUser.
+ */
+const quizResultLimiter = createRateLimit("Too many quiz rounds. Please take a break and try again in an hour.", {
+    windowMs: 60 * MINUTE,
+    limit: 60,
+    keyGenerator: (req) => req.user.id
+})
+
+module.exports = { quizResultLimiter, apiLimiter, passwordLimiter, registerLimiter, resetMailLimiter, aiLimiter }

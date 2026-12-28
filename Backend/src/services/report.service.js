@@ -21,6 +21,16 @@ async function findOwnReport(reportId, userId, fields) {
     return interviewReport
 }
 
+/**
+ * @description Saves something the AI wrote for a report. The AI can take minutes, and
+ * the user may have deleted the report or the account in that time.
+ */
+async function createForReport(model, data) {
+    await findOwnReport(data.report, data.user, "_id")
+
+    return model.create(data)
+}
+
 // Everything that belongs to a report
 const PRACTICE_MODELS = [ practiceAnswerModel, mockInterviewModel, quizResultModel, codingChallengeModel ]
 
@@ -41,4 +51,4 @@ async function deleteAllReports(userId) {
     await interviewReportModel.deleteMany({ user: userId })
 }
 
-module.exports = { findOwnReport, deleteReport, deleteAllReports }
+module.exports = { findOwnReport, createForReport, deleteReport, deleteAllReports }

@@ -22,6 +22,11 @@ const userSchema = new mongoose.Schema({
     // Sessions that started before this moment have ended. Missing until the first reset.
     passwordChangedAt: {
         type: Date
+    },
+
+    // When the last email with a password link was sent
+    resetMailAt: {
+        type: Date
     }
 })
 

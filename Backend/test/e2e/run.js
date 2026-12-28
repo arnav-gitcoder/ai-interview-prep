@@ -381,6 +381,21 @@ async function clickThrough(browser, gemini) {
 
     await demo()
 
+    // A tab from before an update asks for page files that are gone.
+    const oldTab = await browser.newPage()
+    let missing = 0
+    await oldTab.goto(`${SITE}/demo`)
+    await oldTab.setRequestInterception(true)
+    oldTab.on("request", (request) => {
+        const isGone = missing === 0 && /\/assets\/Progress-.*\.js/.test(request.url())
+        if (isGone) missing++
+        return isGone ? request.respond({ status: 404 }) : request.continue()
+    })
+    await (await oldTab.waitForSelector("a[href='/demo/progress']")).evaluate((el) => el.click())
+    check("a tab from before an update loads the new version", await oldTab.waitForSelector(".score-chart", { timeout: 15000 }).then(() => missing === 1, () => false))
+    await oldTab.close()
+    await page.bringToFront()
+
     // Accounts
     await page.goto(SITE)
     check("visitors are sent to the login page", await sees("Don't have an account"))
@@ -538,6 +553,27 @@ async function checkServer(gemini, getOutput) {
     const home = await fetch(SITE)
     check("the website sends security headers", home.headers.get("content-security-policy").includes("script-src 'self'") && home.headers.get("x-frame-options") === "SAMEORIGIN")
     check("an unknown API address gives a JSON error", (await fetch(`${SITE}/api/nothing`)).headers.get("content-type").includes("json"))
+
+    const oldFile = await fetch(`${SITE}/assets/old-123.js`)
+    check("a missing page file is a 404", oldFile.status === 404)
+
+    // Needs a real database: MongoDB has its own rules for null inside a list.
+    const send = (path, body, cookie) => fetch(`${SITE}/api${path}`, {
+        method: "POST",
+        headers: { ...(!(body instanceof FormData) && { "Content-Type": "application/json" }), ...(cookie && { Cookie: cookie }) },
+        body: body instanceof FormData ? body : JSON.stringify(body)
+    })
+    const registered = await send("/auth/register", { username: "dev", email: "dev@example.com", password: "long-enough" })
+    const cookie = registered.headers.get("set-cookie").split(";")[ 0 ]
+    const form = new FormData()
+    form.append("jobDescription", "React job")
+    form.append("selfDescription", "Two years of React")
+    const { interviewReport } = await (await send("/interview/", form, cookie)).json()
+    const { mockInterview } = await (await send(`/interview/report/${interviewReport._id}/mock-interviews`, {}, cookie)).json()
+    const clicks = await Promise.all([ "First.", "Second." ].map((answer) => (
+        send(`/interview/mock-interviews/${mockInterview._id}/answers`, { questionIndex: 0, part: "answer", answer }, cookie)
+    )))
+    check("two clicks save one answer", clicks.map(({ status }) => status).sort().join() === "200,409")
 
     const plan = await mongoose.connection.collection("interviewreports").findOne()
     const output = getOutput()

@@ -20,9 +20,15 @@ function toHttpError(err) {
             : new HttpError(400, "The upload could not be read. Please try again.")
     }
 
-    // Errors from express.json(), such as malformed JSON
-    if (err.type?.startsWith("entity.")) {
-        return new HttpError(err.status, "The request could not be read.")
+    // Errors from Express itself, such as malformed JSON, or a page file of an earlier
+    // version, which open tabs ask for after an update
+    if (err.statusCode >= 400 && err.statusCode < 500) {
+        return new HttpError(err.statusCode, err.statusCode === 404 ? "Not found." : "The request could not be read.")
+    }
+
+    // An address with a broken "%" code
+    if (err instanceof URIError) {
+        return new HttpError(400, "The request could not be read.")
     }
 
     // Two requests tried to save the same thing at the same moment.

@@ -32,7 +32,7 @@ before(async () => {
     mock.method(mockInterviewModel, "findOne", ({ user }) => query(user === OWNER ? structuredClone({ ...stored, _id: MOCK_ID, user, report: REPORT_ID }) : null))
     mock.method(mockInterviewModel, "updateOne", async (filter, { $set }) => {
         const read = (path) => path.split(".").reduce((value, key) => value[ key ], stored)
-        if (Object.entries(filter).some(([ path, value ]) => path !== "_id" && read(path) !== value)) return { matchedCount: 0 }
+        if (Object.entries(filter).some(([ path, value ]) => path !== "_id" && read(path) !== (value.$type ? null : value))) return { matchedCount: 0 }
 
         for (const [ path, value ] of Object.entries($set)) {
             const keys = path.split(".")

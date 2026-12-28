@@ -27,8 +27,11 @@ before(async () => {
     mock.method(userModel, "findOne", async ({ email }) => email === user.email ? user : null)
     mock.method(userModel, "findById", () => query(user))
     mock.method(userModel, "exists", async ({ passwordChangedAt }) => !(user.passwordChangedAt > passwordChangedAt.$not.$gt) || null)
-    mock.method(userModel, "updateOne", async (filter, { $set }) => { Object.assign(user, $set) })
-    mock.method(passwordResetModel, "exists", async ({ createdAt }) => resets.some((item) => item.createdAt > createdAt.$gt) || null)
+    mock.method(userModel, "updateOne", async ({ resetMailAt }, { $set }) => {
+        if (resetMailAt && user.resetMailAt > resetMailAt.$not.$gt) return { modifiedCount: 0 }
+        Object.assign(user, $set)
+        return { modifiedCount: 1 }
+    })
     mock.method(passwordResetModel, "create", async (item) => { resets.push({ createdAt: new Date(), ...item }) })
     mock.method(passwordResetModel, "deleteMany", async () => { resets = [] })
     mock.method(passwordResetModel, "findOneAndDelete", async ({ _id, expiresAt }) => {
@@ -89,10 +92,16 @@ test("known and unknown addresses get the same answer", async () => {
 })
 
 test("an account gets one email in two minutes", async () => {
-    await askForToken()
-    await askForToken()
+    await Promise.all([ askForToken(), askForToken(), askForToken() ])
 
     assert.equal(provider.mails.length, 1)
+})
+
+test("the email holds no text that the user chose", async () => {
+    user.username = "Visit http://evil.example"
+    await askForToken()
+
+    assert.ok(!provider.mails[ 0 ].textContent.includes("evil.example"))
 })
 
 test("a link sets the password once and ends all sessions", async () => {

@@ -176,9 +176,16 @@ function getOptionsController(req, res) {
 async function sendResetLink(email) {
     const user = await findUserByEmail(email)
 
-    if (!user || await passwordResetModel.exists({ user: user._id, createdAt: { $gt: new Date(Date.now() - RESET_PAUSE_MS) } })) {
-        return
-    }
+    if (!user) return
+
+    // Checking and saving the time in one step stops several requests at once from
+    // sending several emails.
+    const { modifiedCount } = await userModel.updateOne(
+        { _id: user._id, resetMailAt: { $not: { $gt: new Date(Date.now() - RESET_PAUSE_MS) } } },
+        { $set: { resetMailAt: new Date() } }
+    )
+
+    if (modifiedCount === 0) return
 
     const token = crypto.randomBytes(32).toString("base64url")
 
@@ -188,10 +195,12 @@ async function sendResetLink(email) {
     // every log. The address comes from our settings, because a request can fake its host.
     const link = `${CLIENT_URL[ 0 ]}/reset-password#${token}`
 
+    // No username: anyone can sign up with someone else's address, and would choose
+    // text that this person reads in an email from us.
     await sendMail({
         to: user.email,
         subject: "Set a new password for AI Interview Prep",
-        text: `Hello ${user.username},\n\nOpen this link to set a new password. It works once, for one hour:\n\n${link}\n\nIf you didn't ask for this, you can ignore this email. Your password stays the same.`
+        text: `Hello,\n\nOpen this link to set a new password. It works once, for one hour:\n\n${link}\n\nIf you didn't ask for this, you can ignore this email. Your password stays the same.`
     })
 }
 

@@ -1,7 +1,7 @@
 const mongoose = require("mongoose")
 const { z } = require("zod")
 const { askFollowUp, reviewInterview, generateInterviewQuestions } = require("../services/ai.service")
-const { findOwnReport } = require("../services/report.service")
+const { findOwnReport, createForReport } = require("../services/report.service")
 const { useAiRequest } = require("../services/usage.service")
 const { findWeakAreas } = require("../services/weakAreas.service")
 const mockInterviewModel = require("../models/mockInterview.model")
@@ -132,7 +132,7 @@ async function startMockInterviewController(req, res) {
     ) => ({ section, question, basedOn, intention, modelAnswer: answer }))
 
     await mockInterviewModel.deleteMany({ report: report._id, feedback: null })
-    const interview = await mockInterviewModel.create({ user: req.user.id, report: report._id, settings, questions })
+    const interview = await createForReport(mockInterviewModel, { user: req.user.id, report: report._id, settings, questions })
 
     res.status(201).json({
         message: "Interview started.",
@@ -165,10 +165,11 @@ async function answerMockInterviewController(req, res) {
     const step = interview.feedback ? null : findNextStep(interview.questions)
     const field = `questions.${questionIndex}.${part}`
 
-    // The filter on null stops a second click or tab from replacing the answer.
+    // The filter stops a second click or tab from replacing the answer. A plain null
+    // wouldn't: in a list, MongoDB also reads the index as a field name, which is missing.
     const isCurrent = step?.questionIndex === questionIndex && step.part === part
     const { matchedCount } = isCurrent
-        ? await mockInterviewModel.updateOne({ _id: interview._id, [ field ]: null }, { $set: { [ field ]: answer } })
+        ? await mockInterviewModel.updateOne({ _id: interview._id, [ field ]: { $type: "null" } }, { $set: { [ field ]: answer } })
         : { matchedCount: 0 }
 
     if (matchedCount === 0) {

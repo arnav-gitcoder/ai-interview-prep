@@ -4,7 +4,7 @@ const {
     ai, userModel, blacklistModel, reportModel, answerModel, usageModel, mockInterviewModel, quizResultModel, codingChallengeModel,
     loginCookie, query, startServer
 } = require("./helpers")
-const { aiLimiter } = require("../src/middlewares/rateLimit.middleware")
+const { aiLimiter, quizResultLimiter } = require("../src/middlewares/rateLimit.middleware")
 
 const OWNER = "64b000000000000000000001"
 const STRANGER = "64b000000000000000000002"
@@ -47,6 +47,7 @@ before(async () => {
 
 beforeEach(() => {
     aiLimiter.resetKey(OWNER)
+    quizResultLimiter.resetKey(OWNER)
     usage = 1
     report = structuredClone(plan)
     mock.method(answerModel, "find", () => query([]))
@@ -167,4 +168,31 @@ test("progress joins all scores by date, and skipped questions don't count as ra
         assert.equal(model.find.mock.calls[ 0 ].arguments[ 0 ].user, OWNER)
     }
     assert.equal((await get()).status, 401)
+})
+
+test("nothing is saved for a plan that was deleted while the AI was working", async () => {
+    const deletePlan = (method, result) => method.mock.mockImplementationOnce(async () => {
+        report = null
+        return result
+    })
+    const create = mock.method(codingChallengeModel, "create", async () => assert.fail("saved"))
+
+    deletePlan(ai.generateCodingProblem, {})
+    assert.equal((await post(`/report/${REPORT_ID}/challenges`, OWNER, { language: "python", difficulty: "easy" })).status, 404)
+
+    report = structuredClone(plan)
+    mock.method(reportModel, "findOneAndUpdate", () => query(null))
+    assert.equal((await post(`/report/${REPORT_ID}/quiz`, OWNER, {})).status, 404)
+    assert.equal(create.mock.callCount(), 0)
+})
+
+test("quiz results are limited, because they use no AI requests", async () => {
+    mock.method(quizResultModel, "create", async () => {})
+
+    let status
+    for (let i = 0; i < 61; i++) {
+        status = (await post(`/report/${REPORT_ID}/quiz-results`, OWNER, { answers: [ { questionId: "q1", option: "b" } ] })).status
+        if (i === 59) assert.equal(status, 201)
+    }
+    assert.equal(status, 429)
 })
