@@ -29,6 +29,8 @@ The app creates its collections and indexes when it starts.
 
 The free plan is fine for a demo. It sleeps after 15 minutes without visitors, and the next visit then takes about a minute. In a test with the same limits (0.1 CPU and 512 MB), a resume PDF took 11 seconds, and up to 50 seconds with three at once. For real users, choose a paid plan by changing `plan` in `render.yaml`.
 
+**Password reset emails.** `BREVO_API_KEY` and `MAIL_FROM` are optional. If Render asks for them, you can leave them empty and follow step 5 later.
+
 On another host, use at least 512 MB of memory, `/api/health` as the health check, and these settings:
 
 | Setting | Value |
@@ -40,6 +42,7 @@ On another host, use at least 512 MB of memory, `/api/health` as the health chec
 | `TRUST_PROXY` | The number of proxies in front of the app. See step 3 |
 | `AI_DAILY_LIMIT_PER_USER` | Optional, 40 by default. `render.yaml` sets 20 |
 | `AI_DAILY_LIMIT_TOTAL` | Optional, 500 by default. `render.yaml` sets 200. This caps your daily AI cost |
+| `BREVO_API_KEY`, `MAIL_FROM` | Optional. The key and the sender address for password reset emails. See step 5 |
 | `GEMINI_MODEL` | Optional, `gemini-3.5-flash-lite` by default. On the free Gemini plan it wrote a report in 11 seconds, while `gemini-3.6-flash` took over 90. Run `npm run check:ai` again after a change |
 | `GEMINI_FALLBACK_MODEL` | Optional, `gemini-3.6-flash` by default. Used when the first model is slow or fails |
 
@@ -62,6 +65,18 @@ Rate limits count each visitor by address. The app sees the right address only i
 - Open the plan's address in a private window. It must ask you to log in. Log in there with a second account. It must say that the report was not found.
 - Delete the plan, then the second account.
 - Look at the host's log. It must not show names, emails, resumes or keys.
+
+## 5. Password reset emails (optional)
+
+Until you do this, the site works without a "Forgot your password?" link. The app sends its emails through the web API of [Brevo](https://www.brevo.com), because Render's free plan blocks the usual ports for email. Brevo's free plan allows 300 emails a day.
+
+1. Create a free Brevo account.
+2. Open **Settings**, then **Senders, Domains, IPs**, then **Senders**, and add the address that the emails should come from. Brevo sends a code to it to check that it is yours.
+3. Create an API key under **SMTP & API**. Choose an API key, not an SMTP key.
+4. On Render, open the service's **Environment** page and add `BREVO_API_KEY` and `MAIL_FROM`, which is the address from step 2. Save and deploy. An existing Blueprint doesn't ask for new values, so add them by hand.
+5. Test it with your own account. Look in the spam folder too: a sender without its own domain, such as a Gmail address, lands there more often.
+
+If no email arrives, search the log for `reset_mail_failed`. Brevo can refuse unknown addresses. In that case, add Render's outbound addresses under **Security**, then **Authorized IPs**.
 
 ## Updates and rollbacks
 
@@ -99,6 +114,7 @@ Backups hold resumes and email addresses. Keep them encrypted, share them with n
 
 - **`JWT_SECRET`:** replace it and deploy. Everyone has to log in again.
 - **`GOOGLE_GENAI_API_KEY`:** delete the key in Google AI Studio, create a new one and deploy.
+- **`BREVO_API_KEY`:** delete the key in Brevo, create a new one and deploy.
 - **`MONGO_URI`:** change the database user's password in Atlas, then update the setting.
 
 ## Good to know

@@ -1,5 +1,5 @@
 // Clicks through the built website with a real server, database and browser.
-// Only Gemini is replaced. Run "npm run build" in the main folder first.
+// Only Gemini and the email service are replaced. Run "npm run build" in the main folder first.
 //
 // It empties its database, so it only accepts one on this computer whose name
 // ends in "-e2e". Change it with E2E_MONGO_URI.
@@ -43,7 +43,10 @@ async function startSite(gemini) {
             CLIENT_URL: SITE,
             JWT_SECRET: "e2e-secret-that-is-longer-than-32-characters",
             GOOGLE_GENAI_API_KEY: "unused",
-            GOOGLE_GEMINI_BASE_URL: gemini.url
+            GOOGLE_GEMINI_BASE_URL: gemini.url,
+            BREVO_API_KEY: "unused",
+            BREVO_API_URL: gemini.url,
+            MAIL_FROM: "app@example.com"
         }
     })
 
@@ -91,21 +94,28 @@ async function clickThrough(browser, gemini) {
     })
     await page.setViewport(sizes.desktop)
 
-    const sees = (text) => page.waitForFunction(
-        (wanted) => document.body.innerText.toLowerCase().includes(wanted.toLowerCase()), { timeout: 15000 }, text
+    const sees = (text, timeout = 15000) => page.waitForFunction(
+        (wanted) => document.body.innerText.toLowerCase().includes(wanted.toLowerCase()), { timeout }, text
     ).then(() => true, () => false)
 
-    const press = (text) => page.evaluate((wanted) => {
-        const match = [ ...document.querySelectorAll("button, a") ].find((el) => el.innerText.toLowerCase().includes(wanted.toLowerCase()))
-        if (!match) throw new Error(`Nothing to press: ${wanted}`)
-        match.click()
-    }, text)
+    const press = async (text) => {
+        const find = (wanted) => [ ...document.querySelectorAll("button, a") ].find((el) => el.innerText.toLowerCase().includes(wanted.toLowerCase()))
+        const match = await page.waitForFunction(find, { timeout: 10000 }, text).catch(() => { throw new Error(`Nothing to press: ${text}`) })
+        await match.evaluate((el) => el.click())
+    }
 
     const fill = async (selector, text) => {
         const input = await page.waitForSelector(selector)
         await input.click({ count: 3 })
         await input.type(text)
     }
+
+    // Finds a drop-down list or a checkbox by its label
+    const findField = (label) => page.evaluateHandle((wanted) => {
+        const match = [ ...document.querySelectorAll("label") ].find((el) => el.innerText.includes(wanted))
+        return document.getElementById(match.htmlFor) ?? match.querySelector("input")
+    }, label)
+    const choose = async (label, value) => (await findField(label)).select(value)
 
     const register = async (name) => {
         await page.goto(`${SITE}/register`)
@@ -188,7 +198,7 @@ async function clickThrough(browser, gemini) {
 
         // Interview
         await press("Mock Interview")
-        await press("Read the questions aloud").catch(() => page.click(".mock__toggle input"))
+        await (await findField("Read the questions aloud")).click()
         await press("Start interview")
         check("an interview starts and reads the question aloud", await sees("Question 1 of 5") && await page.evaluate(() => window.spoken.length === 1))
         await press("Speak")
@@ -224,12 +234,152 @@ async function clickThrough(browser, gemini) {
         await press("Mock Interview")
         check("earlier interviews are listed", await sees("Earlier interviews") && await sees("31 / 100"))
 
+        // Weak areas
+        await press("Quick Practice")
+        await press("Practice weak areas")
+        await sees("Question 1 of 10")
+        const { weakAreas } = JSON.parse(gemini.requests.at(-1).contents[ 0 ].parts[ 0 ].text)
+        check("a quiz on weak areas is about mistakes and skill gaps", weakAreas.includes("GraphQL") && weakAreas.length > 2)
+        await press("Stop")
+
+        // Progress
+        const planUrl = page.url()
+        await press("Progress")
+        check("the progress page shows the averages", await sees("Quiz average")
+            && await page.$$eval(".stats strong", (all) => all.map((el) => el.innerText).join()) === "90,31,–")
+        check("the weakest topics are listed", await sees("Weakest quiz topics") && await page.$$eval(".bars", (all) => all.length) === 2)
+
+        // Interview with other settings
+        await page.goto(planUrl)
+        await sees("Fair match")
+        await press("Mock Interview")
+        check("plan questions need no AI request", await sees("The questions come from your plan"))
+        await choose("Type", "technical")
+        await choose("Questions", "3")
+        await choose("Difficulty", "hard")
+        await choose("Time per answer", "60")
+        check("new questions name their price", await sees("uses 1 AI request"))
+        await checkSizes("mock-settings")
+        await press("Start interview")
+        check("an interview follows the settings", await sees("Question 1 of 3") && await sees("Written question") && await sees("left"))
+        const skipAMinute = () => page.evaluate(() => { const { now } = Date; Date.now = () => now.call(Date) + 61000 })
+        await skipAMinute()
+        check("without an answer, the interview waits", await sees("Time is up") && await sees("Question 1 of 3"))
+        await fill(".mock textarea", "I ran out of time")
+        await press("Send answer")
+        await sees("What would you do differently today?")
+        await fill(".mock textarea", "This is half an ans")
+        await skipAMinute()
+        check("when the time is over, the answer is sent", await sees("Question 2 of 3") && await sees("This is half an ans"))
+
+        // Coding round
+        await press("Coding Round")
+        await choose("Language", "javascript")
+        await press("Get a problem")
+        await page.waitForSelector(".cm-content")
+        check("a coding problem opens with its starter code", await sees("First repeated word") && await sees("function firstRepeated"))
+        check("the solution stays hidden", !(await page.content()).includes("THE SOLUTION") && !(await sees("model solution", 300)))
+        await page.click(".cm-content")
+        await page.keyboard.down("Control")
+        await page.keyboard.press("A")
+        await page.keyboard.up("Control")
+        await page.keyboard.type("const answer = 42")
+        gemini.replies.push(503, 503, 503)
+        await press("Get feedback")
+        check("a failed review says that the code is saved", await sees("Your code is saved"))
+        await openPlan()
+        await press("Coding Round")
+        await press("First repeated word")
+        check("the code survives a failed review and a reload", await sees("const answer = 42"))
+        await press("Get feedback")
+        check("the review shows a score and the solution", await sees("73 / 100") && await sees("Handle an empty text") && await sees("Show a model solution"))
+        await page.click(".mock-result summary")
+        await checkSizes("coding")
+
         await page.goto(`${SITE}/account`)
         await fill("#password", "long-enough")
         await press("Delete my account")
-        check("deleting an account deletes its interviews", await sees("Your account and all its data were deleted")
-            && await mongoose.connection.collection("mockinterviews").countDocuments() === 0)
+        check("deleting an account deletes everything practiced", await sees("Your account and all its data were deleted") && (await Promise.all(
+            [ "mockinterviews", "quizresults", "codingchallenges" ].map((name) => mongoose.connection.collection(name).countDocuments())
+        )).every((count) => count === 0))
     }
+
+    // The sample plan, without an account
+    const demo = async () => {
+        const requests = gemini.requests.length
+
+        await page.goto(SITE)
+        await press("Try the demo")
+        check("the demo opens without an account", await sees("made-up candidate") && await sees("Match Score") && await sees("73"))
+        await press("Your task board in React")
+        check("the demo shows a rated answer", await sees("78 / 100"))
+        await checkSizes("demo")
+        await press("Quick Practice")
+        await press("Practice weak areas")
+        check("the demo says that the AI is off", await sees("Create a free account to use it"))
+        await press("Start quiz")
+        await sees("Question 1 of 10")
+        for (let i = 1; i <= 10; i++) {
+            await page.waitForFunction((n) => document.querySelector(".quiz__progress")?.innerText.includes(`Question ${n} of`), {}, i)
+            await page.click(".quiz-option")
+            await press(i === 10 ? "Finish" : "Next question")
+        }
+        check("the quiz of the demo works", await sees("of 10 right") && !(await page.$(".form-error")))
+        await press("Mock Interview")
+        await press("77 / 100")
+        check("the demo shows a finished interview", await sees("Interview score") && await sees("63 / 100"))
+        await press("Coding Round")
+        await press("Merge overlapping bookings")
+        await page.waitForSelector(".cm-content")
+        check("the demo shows reviewed code", await sees("89 / 100") && await sees("bookings.sort"))
+        await checkSizes("demo-coding")
+        await press("Progress")
+        check("the demo has a progress page", await sees("Scores over time") && await page.$$eval(".score-chart circle", (all) => all.length) === 9)
+        await page.$eval(".score-chart svg", (el) => el.focus())
+        await page.keyboard.press("ArrowLeft")
+        check("the chart can be read with the keyboard", await page.$eval(".score-chart__tooltip", (el) => el.innerText.includes("80 / 100") && el.innerText.includes("Quiz")))
+        const chart = await (await page.$(".score-chart svg")).boundingBox()
+        await page.mouse.move(chart.x + 40, chart.y + 100)
+        check("the chart can be read with the mouse", await page.$eval(".score-chart__tooltip", (el) => el.innerText.includes("50 / 100")))
+        await checkSizes("demo-progress")
+        check("the demo never uses the AI", gemini.requests.length === requests)
+        await press("Create a free account")
+        check("the demo leads to the registration", await sees("Already have an account"))
+    }
+
+    const resetPassword = async () => {
+        await register("kiran")
+        await page.goto(`${SITE}/account`)
+        await press("Log out")
+        await press("Forgot your password?")
+        await fill("#email", "kiran@example.com")
+        await press("Send the link")
+        check("asking for a new password is confirmed", await sees("a link is on its way"))
+        for (let i = 0; i < 50 && gemini.mails.length === 0; i++) await new Promise((resolve) => setTimeout(resolve, 50))
+        const link = gemini.mails[ 0 ].textContent.match(/http\S+/)[ 0 ]
+        await page.goto(link)
+        await fill("#password", "a-better-password")
+        await press("Save password")
+        check("a new password can be set", await sees("Your new password is saved"))
+        await fill("#email", "kiran@example.com")
+        await fill("#password", "long-enough")
+        await press("Login")
+        check("the old password stops working", await sees("Invalid email or password"))
+        await fill("#password", "a-better-password")
+        await press("Login")
+        check("the new password works", await sees("Create Your Custom"))
+        await page.goto(link)
+        await fill("#password", "one-more-password")
+        await press("Save password")
+        check("a link works only once", await sees("already used"))
+        await checkSizes("reset-password")
+        await page.goto(`${SITE}/account`)
+        await fill("#password", "a-better-password")
+        await press("Delete my account")
+        await sees("Your account and all its data were deleted")
+    }
+
+    await demo()
 
     // Accounts
     await page.goto(SITE)
@@ -370,6 +520,7 @@ async function clickThrough(browser, gemini) {
     check("a deleted account can't log in", await sees("Invalid email or password"))
 
     await practice()
+    await resetPassword()
 
     check(`no errors in the browser ${problems.join(" | ")}`, problems.length === 0)
 }
@@ -390,7 +541,7 @@ async function checkServer(gemini, getOutput) {
 
     const plan = await mongoose.connection.collection("interviewreports").findOne()
     const output = getOutput()
-    const secrets = [ "asha@example.com", "ravi", "long-enough", "Two years of React", "state changes", plan._id.toString(), "token=" ]
+    const secrets = [ "asha@example.com", "ravi", "long-enough", "Two years of React", "state changes", "const answer", gemini.mails[ 0 ].textContent.match(/#(\S+)/)[ 1 ], plan._id.toString(), "token=" ]
     check("the server log holds no personal data", secrets.every((secret) => !output.includes(secret)))
 }
 

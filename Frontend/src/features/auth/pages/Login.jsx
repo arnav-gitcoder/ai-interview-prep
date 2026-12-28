@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Navigate } from 'react-router'
 import "../auth.form.scss"
+import { getOptions } from '../services/auth.api'
 import { useAuth } from '../hooks/useAuth'
 import { getErrorMessage } from '../../../services/api'
 import Loading from '../../../components/Loading'
@@ -13,6 +14,13 @@ const Login = () => {
     const [ password, setPassword ] = useState("")
     const [ error, setError ] = useState("")
     const [ submitting, setSubmitting ] = useState(false)
+
+    // Only sites that can send email offer a new password.
+    const [ canReset, setCanReset ] = useState(false)
+
+    useEffect(() => {
+        getOptions().then((options) => setCanReset(options.passwordReset), () => {})
+    }, [])
 
     const handleSubmit = async (e) => {
         e.preventDefault()
@@ -63,6 +71,8 @@ const Login = () => {
                         {submitting ? "Logging in..." : "Login"}
                     </button>
                 </form>
+                {canReset && <p><Link to="/forgot-password">Forgot your password?</Link></p>}
+                <Link to="/demo" className='demo-link'>Try the demo, no account needed</Link>
                 <p>Don't have an account? <Link to="/register">Register</Link> </p>
             </div>
         </main>

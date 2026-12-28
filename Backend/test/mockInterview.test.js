@@ -57,7 +57,7 @@ const post = (path, userId, body) => fetch(`${server.url}/api/interview${path}`,
     body: JSON.stringify(body)
 })
 
-const start = async () => (await (await post(`/report/${REPORT_ID}/mock-interviews`, OWNER)).json()).mockInterview
+const start = async (settings) => (await (await post(`/report/${REPORT_ID}/mock-interviews`, OWNER, settings)).json()).mockInterview
 const answer = (questionIndex, part, text, userId = OWNER) => post(`/mock-interviews/${MOCK_ID}/answers`, userId, { questionIndex, part, answer: text })
 const finish = (userId = OWNER) => post(`/mock-interviews/${MOCK_ID}/finish`, userId)
 
@@ -156,4 +156,39 @@ test("answers are kept when the rating fails", async () => {
     assert.equal((await finish()).status, 502)
     assert.equal(stored.questions[ 0 ].answer, "I used React.")
     assert.equal((await finish()).status, 200)
+})
+
+test("the settings choose the number and kind of questions", async () => {
+    const technical = await start({ type: "technical", count: 3, secondsPerAnswer: 60 })
+
+    assert.deepEqual(technical.questions.map(({ section }) => section), [ "technical", "technical", "technical" ])
+    assert.equal(technical.settings.secondsPerAnswer, 60)
+
+    const mixed = await start({ count: 8 })
+    assert.equal(mixed.questions.filter(({ section }) => section === "technical").length, 5)
+    assert.equal(ai.generateInterviewQuestions.mock.callCount(), 0)
+
+    for (const wrong of [ { count: 500 }, { type: "x" }, { secondsPerAnswer: 1 }, { difficulty: { $gt: "" } } ]) {
+        assert.equal((await post(`/report/${REPORT_ID}/mock-interviews`, OWNER, wrong)).status, 400)
+    }
+})
+
+test("the AI writes the questions that the plan can't supply", async () => {
+    for (const settings of [ { difficulty: "hard" }, { type: "technical", count: 10 } ]) {
+        const interview = await start(settings)
+
+        assert.equal(interview.questions.length, settings.count ?? 5)
+        assert.match(interview.questions[ 0 ].question, /written/)
+    }
+
+    assert.equal(ai.generateInterviewQuestions.mock.callCount(), 2)
+})
+
+test("an unfinished interview survives when new questions can't be written", async () => {
+    await start()
+    mockInterviewModel.deleteMany.mock.resetCalls()
+    ai.generateInterviewQuestions.mock.mockImplementationOnce(async () => { throw new Error("down") })
+
+    assert.equal((await post(`/report/${REPORT_ID}/mock-interviews`, OWNER, { difficulty: "easy" })).status, 500)
+    assert.equal(mockInterviewModel.deleteMany.mock.callCount(), 0)
 })

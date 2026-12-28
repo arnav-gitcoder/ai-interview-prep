@@ -1,4 +1,5 @@
-// Stands in for Gemini, so tests can check good, bad and missing answers.
+// Stands in for Gemini, so tests can check good, bad and missing answers. It also
+// collects the emails that would go to Brevo.
 const http = require("node:http")
 
 const question = (text, basedOn) => ({
@@ -36,11 +37,34 @@ const answers = {
     }),
     quiz: () => ({
         questions: Array.from({ length: 15 }, (_, i) => ({
+            topic: i % 2 ? "Refs" : "State",
             question: `Which hook keeps state? (${i + 1})`,
             options: [ `useState ${i}`, `useMemo ${i}`, `useRef ${i}`, `useId ${i}` ],
             correctIndex: 0,
             explanation: "useState keeps a value between renders."
         }))
+    }),
+    interviewQuestions: (url, schema) => ({
+        questions: Array.from({ length: schema.properties.questions.minItems }, (_, i) => ({ ...question(`Written question ${i + 1}?`, "React"), section: "technical" }))
+    }),
+    codingProblem: () => ({
+        title: "First repeated word",
+        statement: "Return the first word that appears twice in the text, or an empty text.",
+        examples: [ { input: "\"a b a\"", output: "\"a\"", explanation: "a comes back first." }, { input: "\"a b\"", output: "\"\"", explanation: "" } ],
+        constraints: [ "The text has at most 100000 characters." ],
+        starterCode: "function firstRepeated(text) {\n  // Your code here\n}",
+        solution: "function firstRepeated(text) { /* THE SOLUTION */ }",
+        approach: "Keep the words seen so far in a set. Linear time and memory."
+    }),
+    codeFeedback: () => ({
+        criteria: {
+            correctness: criterion(3, "comment"),
+            edgeCases: criterion(1, "comment"),
+            efficiency: criterion(4, "comment"),
+            readability: criterion(3, "comment")
+        },
+        strengths: [ "You use a set." ],
+        improvements: [ "Handle an empty text." ]
     }),
     followUp: () => ({ reply: "Thanks, that is clear.", followUp: "What would you do differently today?" }),
     review: (url, schema) => ({
@@ -62,6 +86,9 @@ const answers = {
 function taskOf(schema) {
     if (schema.properties.html) return "resume"
     if (schema.properties.followUp) return "followUp"
+    if (schema.properties.starterCode) return "codingProblem"
+    if (schema.properties.criteria?.properties.correctness) return "codeFeedback"
+    if (schema.properties.questions?.items.properties.section) return "interviewQuestions"
     if (schema.properties.questions) return schema.properties.strengths ? "review" : "quiz"
     return schema.properties.improvements ? "feedback" : "report"
 }
@@ -72,7 +99,7 @@ function taskOf(schema) {
  * requests get a good answer.
  */
 function startFakeGemini() {
-    const state = { replies: [], answers: [], requests: [], leaks: 0 }
+    const state = { replies: [], answers: [], requests: [], mails: [], leaks: 0 }
 
     const server = http.createServer(async (req, res) => {
         if (req.url.startsWith("/leak")) {
@@ -83,6 +110,13 @@ function startFakeGemini() {
         const chunks = []
         for await (const chunk of req) chunks.push(chunk)
         const body = JSON.parse(Buffer.concat(chunks).toString())
+
+        if (req.url === "/v3/smtp/email") {
+            state.mails.push(body)
+            res.statusCode = state.replies.shift() ?? 201
+            return res.end("{}")
+        }
+
         state.requests.push({ ...body, model: req.url.match(/models\/([^:]+)/)[ 1 ] })
 
         const reply = state.replies.shift()

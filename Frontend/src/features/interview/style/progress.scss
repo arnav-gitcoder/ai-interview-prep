@@ -1,0 +1,267 @@
+$border-color: #2a3348;
+$text-primary: #e6edf3;
+$text-muted: #8b949e;
+$surface: #161b22;
+
+// Checked for color blindness and contrast on this background.
+$series: (
+    quiz: #3987e5,
+    interview: #d95926,
+    coding: #199e70
+);
+
+:is(html, body, #root):has(.progress-page) {
+    background-color: #0d1117;
+}
+
+.progress-page {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem 4rem;
+    color: $text-primary;
+
+    h1 {
+        font-size: 1.5rem;
+    }
+
+    h2 {
+        margin-bottom: 1rem;
+        font-size: 0.95rem;
+    }
+
+    a {
+        color: #ff6b9d;
+    }
+
+    section,
+    .stats li {
+        min-width: 0;
+        padding: 1.25rem;
+        background-color: $surface;
+        border: 1px solid $border-color;
+        border-radius: 0.75rem;
+    }
+
+    &__columns {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+        gap: 1.25rem;
+    }
+
+    &__empty,
+    &__note {
+        color: $text-muted;
+        font-size: 0.875rem;
+        line-height: 1.6;
+    }
+
+    &__note {
+        margin-top: 1rem;
+        font-size: 0.8rem;
+    }
+}
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.25rem;
+    list-style: none;
+
+    li {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        color: $text-muted;
+        font-size: 0.8rem;
+    }
+
+    strong {
+        margin-top: auto;
+        color: $text-primary;
+        font-size: 1.75rem;
+        line-height: 1.2;
+    }
+}
+
+.bars {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    list-style: none;
+    font-size: 0.835rem;
+
+    &__head {
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        overflow-wrap: anywhere;
+
+        span:last-child {
+            flex-shrink: 0;
+            color: $text-muted;
+        }
+    }
+
+    &__track {
+        height: 6px;
+        margin-top: 0.4rem;
+        background-color: $border-color;
+        border-radius: 3px;
+        overflow: hidden;
+
+        span {
+            display: block;
+            height: 100%;
+            background-color: #ff2d78;
+            border-radius: 3px;
+        }
+    }
+}
+
+@each $name, $color in $series {
+    .series--#{$name} {
+        --series: #{$color};
+    }
+}
+
+.score-chart {
+    font-size: 0.8rem;
+    color: $text-muted;
+
+    &__legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem 1.25rem;
+        margin-bottom: 0.75rem;
+        list-style: none;
+    }
+
+    // The short stroke in the color of a line, in the legend and the tooltip
+    li.series,
+    span.series {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+
+        > span {
+            width: 14px;
+            height: 3px;
+            border-radius: 2px;
+            background-color: var(--series);
+        }
+    }
+
+    &__plot {
+        position: relative;
+        width: 100%;
+    }
+
+    svg {
+        display: block;
+        // Until the new width is measured, when the window gets narrower
+        max-width: 100%;
+        // Swipes left and right read the chart. Up and down still scroll the page.
+        touch-action: pan-y;
+    }
+
+    text {
+        fill: $text-muted;
+        font-size: 11px;
+    }
+
+    &__grid {
+        stroke: $border-color;
+    }
+
+    &__crosshair {
+        stroke: $text-muted;
+    }
+
+    g.series {
+        polyline {
+            fill: none;
+            stroke: var(--series);
+            stroke-width: 2;
+            stroke-linejoin: round;
+        }
+
+        circle {
+            fill: var(--series);
+            stroke: $surface;
+            stroke-width: 2;
+        }
+    }
+
+    &__tooltip {
+        position: absolute;
+        top: 0;
+        width: 180px;
+        padding: 0.5rem 0.75rem;
+        background-color: #1c2230;
+        border: 1px solid $border-color;
+        border-radius: 0.5rem;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+        pointer-events: none;
+        transform: translateX(-50%);
+
+        strong {
+            color: $text-primary;
+            font-size: 0.95rem;
+        }
+
+        > span {
+            display: block;
+        }
+    }
+
+    summary {
+        margin-top: 0.75rem;
+        cursor: pointer;
+    }
+
+    &__table {
+        max-height: 300px;
+        margin-top: 0.75rem;
+        overflow: auto;
+    }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+    th,
+    td {
+        padding: 0.4rem 0.5rem;
+        border-bottom: 1px solid $border-color;
+        text-align: left;
+
+        &:last-child {
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+    }
+
+    td {
+        color: $text-primary;
+    }
+}
+
+@media (max-width: 560px) {
+    .progress-page {
+        padding: 1.25rem 1rem 3rem;
+
+        .stats {
+            gap: 0.6rem;
+
+            li {
+                padding: 0.75rem;
+                font-size: 0.72rem;
+            }
+        }
+    }
+}

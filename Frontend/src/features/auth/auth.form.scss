@@ -42,4 +42,17 @@
         color: #e1034d;
         text-decoration: none;
     }
+
+    .demo-link{
+        padding: 0.7rem 1.5rem;
+        border: 1px solid #e1034d;
+        border-radius: 1rem;
+        color: whitesmoke;
+        font-size: 0.875rem;
+        text-align: center;
+
+        &:hover{
+            background-color: rgba(#e1034d, 0.15);
+        }
+    }
 }

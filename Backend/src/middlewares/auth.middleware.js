@@ -24,10 +24,11 @@ async function authUser(req, res, next) {
         })
     }
 
-    // The account check ends every session of a deleted account.
+    // The account check ends every session of a deleted account, and all sessions
+    // from before a password reset.
     const [ isTokenBlacklisted, userExists ] = await Promise.all([
         tokenBlacklistModel.exists({ token }),
-        userModel.exists({ _id: decoded.id })
+        userModel.exists({ _id: decoded.id, passwordChangedAt: { $not: { $gt: new Date(decoded.iat * 1000) } } })
     ])
 
     if (isTokenBlacklisted || !userExists) {

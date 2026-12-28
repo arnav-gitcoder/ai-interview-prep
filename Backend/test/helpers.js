@@ -28,11 +28,19 @@ const report = {
     preparationPlan: [ { day: 1, focus: "Hooks", tasks: [ "Read the docs" ] } ]
 }
 
+const problem = {
+    title: "Two sum", statement: "s", examples: [ { input: "i", output: "o", explanation: "" } ], constraints: [],
+    starterCode: "function twoSum() {}", solution: "the solution", approach: "the approach"
+}
+
 // Replaced before the app loads, because the controllers keep a reference.
 const ai = {
     generateInterviewReport: mock.method(aiService, "generateInterviewReport", async () => report),
     evaluateAnswer: mock.method(aiService, "evaluateAnswer", async () => ({ score: 75 })),
     generateQuiz: mock.method(aiService, "generateQuiz", async () => [ { question: "new", options: [ "a", "b", "c", "d" ], correctIndex: 1, explanation: "e" } ]),
+    generateInterviewQuestions: mock.method(aiService, "generateInterviewQuestions", async ({ count }) => Array.from({ length: count }, (_, i) => ({ ...question, question: `written ${i}`, section: "technical" }))),
+    generateCodingProblem: mock.method(aiService, "generateCodingProblem", async () => problem),
+    evaluateCode: mock.method(aiService, "evaluateCode", async () => ({ score: 80 })),
     askFollowUp: mock.method(aiService, "askFollowUp", async () => ({ reply: "Thanks.", followUp: "Why?" })),
     reviewInterview: mock.method(aiService, "reviewInterview", async ({ questions }) => ({
         score: 60, strengths: [], improvements: [ "i" ], questions: questions.map(() => ({ score: 60, comment: "c" }))
@@ -47,10 +55,19 @@ const reportModel = require("../src/models/interviewReport.model")
 const answerModel = require("../src/models/practiceAnswer.model")
 const usageModel = require("../src/models/usage.model")
 const mockInterviewModel = require("../src/models/mockInterview.model")
+const quizResultModel = require("../src/models/quizResult.model")
+const codingChallengeModel = require("../src/models/codingChallenge.model")
+const passwordResetModel = require("../src/models/passwordReset.model")
 
 const fixture = (name) => fs.readFileSync(path.join(__dirname, "fixtures", name))
 
 const loginCookie = (id) => `token=${jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: "1h", jwtid: crypto.randomUUID() })}`
+
+// Empty unless a test fills them
+for (const model of [ quizResultModel, codingChallengeModel, passwordResetModel ]) {
+    mock.method(model, "deleteMany", async () => {})
+    mock.method(model, "find", () => query([]))
+}
 
 /** Mimics the mongoose calls that are chained onto a query. */
 function query(result) {
@@ -72,4 +89,4 @@ async function startServer() {
     }
 }
 
-module.exports = { ai, question, userModel, blacklistModel, reportModel, answerModel, usageModel, mockInterviewModel, fixture, loginCookie, query, startServer }
+module.exports = { ai, question, userModel, blacklistModel, reportModel, answerModel, usageModel, mockInterviewModel, quizResultModel, codingChallengeModel, passwordResetModel, fixture, loginCookie, query, startServer }

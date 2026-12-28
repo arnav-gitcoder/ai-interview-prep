@@ -1,4 +1,5 @@
 import axios from "axios"
+import { DemoError } from "../features/interview/demo"
 
 const SECOND = 1000
 
@@ -17,6 +18,10 @@ export const AI_TIMEOUT = 240 * SECOND
  * Turns a failed request into a message for the user.
  */
 export async function getErrorMessage(error) {
+    if (error instanceof DemoError) {
+        return error.message
+    }
+
     if (error.code === "ECONNABORTED") {
         return "This is taking too long. Please try again in a few minutes."
     }

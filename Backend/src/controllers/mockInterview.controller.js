@@ -1,16 +1,27 @@
 const mongoose = require("mongoose")
 const { z } = require("zod")
-const { askFollowUp, reviewInterview } = require("../services/ai.service")
+const { askFollowUp, reviewInterview, generateInterviewQuestions } = require("../services/ai.service")
 const { findOwnReport } = require("../services/report.service")
 const { useAiRequest } = require("../services/usage.service")
+const { findWeakAreas } = require("../services/weakAreas.service")
 const mockInterviewModel = require("../models/mockInterview.model")
 const HttpError = require("../utils/httpError")
 const log = require("../utils/log")
 const { pickRandom } = require("../utils/random")
 const validate = require("../utils/validate")
 
-const TECHNICAL_COUNT = 3
-const BEHAVIORAL_COUNT = 2
+// Share of technical questions in a mixed interview, which makes 3 of 5
+const TECHNICAL_SHARE = 0.6
+
+const oneOf = (values, message, fallback) => z.literal(values, message).default(fallback)
+
+const settingsSchema = z.object({
+    type: oneOf([ "mixed", "technical", "behavioral" ], "Please choose a type of interview.", "mixed"),
+    count: oneOf([ 3, 5, 8, 10 ], "Please choose 3, 5, 8 or 10 questions.", 5),
+    difficulty: oneOf([ "standard", "easy", "hard" ], "Please choose a difficulty.", "standard"),
+    focus: oneOf([ "all", "weak" ], "Please choose what to practice.", "all"),
+    secondsPerAnswer: oneOf([ 0, 60, 120, 180 ], "Please choose a time limit.", 0)
+})
 
 const answerSchema = z.object({
     questionIndex: z.int("This question could not be found.").min(0, "This question could not be found."),
@@ -36,10 +47,11 @@ function findNextStep(questions) {
 /**
  * The interview as the browser gets it. Model answers come with the results.
  */
-function forBrowser({ _id, createdAt, questions, feedback }) {
+function forBrowser({ _id, createdAt, settings, questions, feedback }) {
     return {
         _id,
         createdAt,
+        settings,
         feedback,
         nextStep: feedback ? null : findNextStep(questions),
         questions: questions.map(({ section, question, modelAnswer, answer, reply, followUp, followUpAnswer }) => ({
@@ -63,27 +75,64 @@ async function findOwnInterview(mockInterviewId, userId) {
 
 
 /**
- * @description Controller to start a mock interview with random questions of a report.
+ * Random questions of the report in the wanted number, or null if it has too few.
+ */
+function takeFromReport(report, { type, count }) {
+    const technicalCount = { mixed: Math.ceil(count * TECHNICAL_SHARE), technical: count, behavioral: 0 }[ type ]
+
+    const take = (section, items = [], wanted) => pickRandom(items, wanted).map((item) => ({ ...item, section }))
+
+    const questions = [
+        ...take("technical", report.technicalQuestions, technicalCount),
+        ...take("behavioral", report.behavioralQuestions, count - technicalCount)
+    ]
+
+    return questions.length === count ? pickRandom(questions, count) : null
+}
+
+/**
+ * The questions for an interview. The AI writes them only when the report can't
+ * supply them, which costs one request.
+ */
+async function chooseQuestions(report, userId, { type, count, difficulty, focus }) {
+    const known = difficulty === "standard" && focus === "all" ? takeFromReport(report, { type, count }) : null
+
+    if (known) return known
+
+    const weakAreas = focus === "weak" ? await findWeakAreas(report) : []
+
+    await useAiRequest(userId)
+
+    return generateInterviewQuestions({
+        userId,
+        resume: report.resume,
+        selfDescription: report.selfDescription,
+        jobDescription: report.jobDescription,
+        type,
+        count,
+        difficulty,
+        weakAreas,
+        earlierQuestions: [ ...report.technicalQuestions ?? [], ...report.behavioralQuestions ?? [] ].map((item) => item.question)
+    })
+}
+
+/**
+ * @description Controller to start a mock interview with the chosen settings.
  * An unfinished interview on the same report is replaced.
  */
 async function startMockInterviewController(req, res) {
-    const report = await findOwnReport(req.params.interviewId, req.user.id, "technicalQuestions behavioralQuestions")
+    const { count, ...settings } = validate(settingsSchema, req.body)
+    const report = await findOwnReport(
+        req.params.interviewId, req.user.id,
+        "resume selfDescription jobDescription skillGaps technicalQuestions behavioralQuestions"
+    )
 
-    const take = (section, items = [], count) => pickRandom(items, count).map(({ question, intention, answer }) => ({
-        section, question, intention, modelAnswer: answer
-    }))
-
-    const questions = pickRandom([
-        ...take("technical", report.technicalQuestions, TECHNICAL_COUNT),
-        ...take("behavioral", report.behavioralQuestions, BEHAVIORAL_COUNT)
-    ], TECHNICAL_COUNT + BEHAVIORAL_COUNT)
-
-    if (questions.length === 0) {
-        throw new HttpError(400, "This plan has no questions to ask.")
-    }
+    const questions = (await chooseQuestions(report, req.user.id, { count, ...settings })).map((
+        { section, question, basedOn, intention, answer }
+    ) => ({ section, question, basedOn, intention, modelAnswer: answer }))
 
     await mockInterviewModel.deleteMany({ report: report._id, feedback: null })
-    const interview = await mockInterviewModel.create({ user: req.user.id, report: report._id, questions })
+    const interview = await mockInterviewModel.create({ user: req.user.id, report: report._id, settings, questions })
 
     res.status(201).json({
         message: "Interview started.",

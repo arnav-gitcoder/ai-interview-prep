@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { AuthContext } from "./hooks/useAuth";
-import { login, register, logout, getMe, deleteAccount } from "./services/auth.api";
+import { login, register, logout, getMe, deleteAccount, resetPassword } from "./services/auth.api";
 import { api } from "../../services/api";
 
 
@@ -51,6 +51,13 @@ export const AuthProvider = ({ children }) => {
         setUser(null)
     }
 
+    // Ends all sessions, also the one in this browser.
+    const handleResetPassword = async (details) => {
+        const data = await resetPassword(details)
+        setNotice(data.message)
+        setUser(null)
+    }
+
     const handleDeleteAccount = async (credentials) => {
         const data = await deleteAccount(credentials)
         setNotice(data.message)
@@ -58,7 +65,7 @@ export const AuthProvider = ({ children }) => {
     }
 
     return (
-        <AuthContext.Provider value={{ user, loading, notice, handleLogin, handleRegister, handleLogout, handleDeleteAccount }} >
+        <AuthContext.Provider value={{ user, loading, notice, handleLogin, handleRegister, handleLogout, handleResetPassword, handleDeleteAccount }} >
             {children}
         </AuthContext.Provider>
     )

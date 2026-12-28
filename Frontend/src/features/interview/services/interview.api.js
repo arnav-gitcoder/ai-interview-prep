@@ -1,10 +1,15 @@
 import { api, AI_TIMEOUT } from "../../../services/api"
 import { refreshUsage } from "../usage"
+import { DEMO_ID, DemoError } from "../demo"
 
 /**
  * Sends a request that uses the AI, and updates the usage shown on the page.
  */
 async function postToAi(url, body, config) {
+    if (url.includes(`/${DEMO_ID}`)) {
+        throw new DemoError()
+    }
+
     try {
         return await api.post(url, body, { timeout: AI_TIMEOUT, ...config })
     } finally {
@@ -78,20 +83,61 @@ export const submitAnswer = async ({ interviewId, section, questionIndex, answer
 
 
 /**
- * @description Service to write new quiz questions for a report. Returns all its quiz questions.
+ * @description Service to write new quiz questions for a report, about everything ("all")
+ * or the user's weak areas ("weak"). Returns all its quiz questions.
  */
-export const generateQuiz = async (interviewId) => {
-    const response = await postToAi(`/api/interview/report/${interviewId}/quiz`)
+export const generateQuiz = async (interviewId, focus) => {
+    const response = await postToAi(`/api/interview/report/${interviewId}/quiz`, { focus })
 
     return response.data.quizQuestions
 }
 
 
 /**
- * @description Service to start a mock interview with random questions of a report.
+ * @description Service to save a finished quiz round. answers: [{ questionId, option }]
  */
-export const startMockInterview = async (interviewId) => {
-    const response = await api.post(`/api/interview/report/${interviewId}/mock-interviews`)
+export const saveQuizResult = async ({ interviewId, answers }) => {
+    if (interviewId === DEMO_ID) return
+
+    await api.post(`/api/interview/report/${interviewId}/quiz-results`, { answers })
+}
+
+
+/**
+ * @description Service to have a coding problem written for a report.
+ */
+export const createChallenge = async ({ interviewId, language, difficulty }) => {
+    const response = await postToAi(`/api/interview/report/${interviewId}/challenges`, { language, difficulty })
+
+    return response.data.challenge
+}
+
+
+/**
+ * @description Service to save the code for a coding problem and get feedback on it.
+ */
+export const submitCode = async ({ challengeId, code }) => {
+    const response = await postToAi(`/api/interview/challenges/${challengeId}/code`, { code })
+
+    return response.data.challenge
+}
+
+
+/**
+ * @description Service to get all scores over time, the quiz topics and the average ratings.
+ */
+export const getProgress = async () => {
+    const response = await api.get("/api/interview/progress")
+
+    return response.data.progress
+}
+
+
+/**
+ * @description Service to start a mock interview. settings: { type, count, difficulty, focus, secondsPerAnswer }
+ */
+export const startMockInterview = async (interviewId, settings) => {
+    const response = await postToAi(`/api/interview/report/${interviewId}/mock-interviews`, settings)
 
     return response.data.mockInterview
 }

@@ -1,10 +1,13 @@
 import { createBrowserRouter, Navigate } from "react-router";
 import Login from "./features/auth/pages/Login";
 import Register from "./features/auth/pages/Register";
+import ForgotPassword from "./features/auth/pages/ForgotPassword";
+import ResetPassword from "./features/auth/pages/ResetPassword";
 import Protected from "./features/auth/components/Protected";
 import Page from "./components/Page";
+import DemoPage from "./components/DemoPage";
 import ErrorPage from "./pages/ErrorPage";
-import { Home, Interview, Account, Privacy } from "./app.pages";
+import { Home, Interview, Progress, Account, Privacy } from "./app.pages";
 
 
 export const router = createBrowserRouter([
@@ -21,6 +24,22 @@ export const router = createBrowserRouter([
                 element: <Register />
             },
             {
+                path: "/forgot-password",
+                element: <ForgotPassword />
+            },
+            {
+                path: "/reset-password",
+                element: <ResetPassword />
+            },
+            {
+                path: "/demo",
+                element: <DemoPage><Interview isDemo /></DemoPage>
+            },
+            {
+                path: "/demo/progress",
+                element: <DemoPage><Progress isDemo /></DemoPage>
+            },
+            {
                 path: "/privacy",
                 element: <Privacy />
             },
@@ -31,6 +50,10 @@ export const router = createBrowserRouter([
             {
                 path: "/interview/:interviewId",
                 element: <Protected><Interview /></Protected>
+            },
+            {
+                path: "/progress",
+                element: <Protected><Progress /></Protected>
             },
             {
                 path: "/account",

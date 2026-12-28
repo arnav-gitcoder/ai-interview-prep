@@ -35,13 +35,22 @@ const registerLimiter = createRateLimit("Too many sign-ups from this network. Pl
 })
 
 /**
+ * Stops one visitor from sending password emails in bulk.
+ */
+const resetMailLimiter = createRateLimit("Too many requests. Please try again in an hour.", {
+    windowMs: 60 * MINUTE,
+    limit: 10
+})
+
+/**
  * Smooths out bursts of AI requests and file reading. Runs after authUser and counts per account.
  * The daily limits, which control the cost, are in usage.service.js.
  */
 const aiLimiter = createRateLimit("You are sending requests too quickly. Please wait a minute.", {
     windowMs: MINUTE,
-    limit: 10,
+    // Enough to skip through an interview with 10 questions
+    limit: 30,
     keyGenerator: (req) => req.user.id
 })
 
-module.exports = { apiLimiter, passwordLimiter, registerLimiter, aiLimiter }
+module.exports = { apiLimiter, passwordLimiter, registerLimiter, resetMailLimiter, aiLimiter }

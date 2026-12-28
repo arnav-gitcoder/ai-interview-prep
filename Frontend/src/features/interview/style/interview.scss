@@ -942,6 +942,48 @@ $severity-low: #3fb950;
     }
 }
 
+.choices {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 0.75rem;
+    width: 100%;
+}
+
+.choice {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-size: 0.8rem;
+    color: $text-muted;
+
+    select {
+        width: 100%;
+        padding: 0.55rem 0.6rem;
+        background-color: $bg-input;
+        border: 1px solid $border-color;
+        border-radius: 0.5rem;
+        color: $text-primary;
+        font: inherit;
+        font-size: 0.835rem;
+    }
+}
+
+.choices__note,
+.practice-card p.choices__note {
+    font-size: 0.75rem;
+    line-height: 1.5;
+    color: $text-muted;
+}
+
+.countdown {
+    font-variant-numeric: tabular-nums;
+
+    &--low {
+        color: #ff8080;
+        font-weight: 600;
+    }
+}
+
 // ── Small Screens ─────────────────────────────────────────────────────────────
 @media (max-width: 900px) {
     .interview-page {

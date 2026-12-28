@@ -9,6 +9,16 @@ export const ANSWER_CRITERIA = [
 ]
 
 /**
+ * What code is rated on.
+ */
+export const CODE_CRITERIA = [
+    { id: 'correctness', label: 'Correct result' },
+    { id: 'edgeCases', label: 'Edge cases' },
+    { id: 'efficiency', label: 'Efficiency' },
+    { id: 'readability', label: 'Readable code' },
+]
+
+/**
  * The colour class and wording for a match score.
  */
 export function describeScore(score) {

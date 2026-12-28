@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react"
 import { getInterviewReportById } from "../services/interview.api"
+import { DEMO_ID } from "../demo"
 import { getErrorMessage } from "../../../services/api"
 
-const EMPTY = { id: null, report: null, answers: [], mockInterviews: [], error: "" }
+const EMPTY = { id: null, report: null, answers: [], mockInterviews: [], challenges: [], error: "" }
 
 /**
- * Loads one report with the user's practice answers and mock interviews. While a different report
+ * Loads one report with everything the user practiced on it. While a different report
  * loads, everything is empty.
  */
 export const useReport = (interviewId) => {
@@ -17,8 +18,8 @@ export const useReport = (interviewId) => {
 
         const load = async () => {
             try {
-                const data = await getInterviewReportById(interviewId)
-                if (!ignore) setResult({ id: interviewId, report: data.interviewReport, answers: data.answers, mockInterviews: data.mockInterviews, error: "" })
+                const data = interviewId === DEMO_ID ? (await import("../demoPlan")).demoPlan : await getInterviewReportById(interviewId)
+                if (!ignore) setResult({ id: interviewId, report: data.interviewReport, answers: data.answers, mockInterviews: data.mockInterviews, challenges: data.challenges, error: "" })
             } catch (err) {
                 const message = await getErrorMessage(err)
                 if (!ignore) setResult({ ...EMPTY, id: interviewId, error: message })
@@ -53,7 +54,16 @@ export const useReport = (interviewId) => {
         }))
     }
 
-    const { report, answers, mockInterviews, error } = result.id === interviewId ? result : EMPTY
+    const saveChallenge = (saved) => {
+        setResult((current) => ({
+            ...current,
+            challenges: current.challenges.some((item) => item._id === saved._id)
+                ? current.challenges.map((item) => item._id === saved._id ? saved : item)
+                : [ saved, ...current.challenges ]
+        }))
+    }
 
-    return { report, answers, mockInterviews, error, saveAnswer, saveQuizQuestions, saveMockInterview }
+    const { report, answers, mockInterviews, challenges, error } = result.id === interviewId ? result : EMPTY
+
+    return { report, answers, mockInterviews, challenges, error, saveAnswer, saveQuizQuestions, saveMockInterview, saveChallenge }
 }

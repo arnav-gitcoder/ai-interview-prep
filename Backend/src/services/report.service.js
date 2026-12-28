@@ -2,6 +2,8 @@ const mongoose = require("mongoose")
 const interviewReportModel = require("../models/interviewReport.model")
 const practiceAnswerModel = require("../models/practiceAnswer.model")
 const mockInterviewModel = require("../models/mockInterview.model")
+const quizResultModel = require("../models/quizResult.model")
+const codingChallengeModel = require("../models/codingChallenge.model")
 const HttpError = require("../utils/httpError")
 
 /**
@@ -19,13 +21,15 @@ async function findOwnReport(reportId, userId, fields) {
     return interviewReport
 }
 
+// Everything that belongs to a report
+const PRACTICE_MODELS = [ practiceAnswerModel, mockInterviewModel, quizResultModel, codingChallengeModel ]
+
 /**
- * @description Deletes one report with its practice answers and mock interviews.
+ * @description Deletes one report with everything the user practiced on it.
  */
 async function deleteReport(reportId) {
     // The report goes last. If something fails before that, the user can try again.
-    await practiceAnswerModel.deleteMany({ report: reportId })
-    await mockInterviewModel.deleteMany({ report: reportId })
+    await Promise.all(PRACTICE_MODELS.map((model) => model.deleteMany({ report: reportId })))
     await interviewReportModel.deleteOne({ _id: reportId })
 }
 
@@ -33,8 +37,7 @@ async function deleteReport(reportId) {
  * @description Deletes everything a user has created.
  */
 async function deleteAllReports(userId) {
-    await practiceAnswerModel.deleteMany({ user: userId })
-    await mockInterviewModel.deleteMany({ user: userId })
+    await Promise.all(PRACTICE_MODELS.map((model) => model.deleteMany({ user: userId })))
     await interviewReportModel.deleteMany({ user: userId })
 }
 

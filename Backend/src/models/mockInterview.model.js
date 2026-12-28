@@ -4,6 +4,8 @@ const mockQuestionSchema = new mongoose.Schema({
     section: { type: String, enum: [ "technical", "behavioral" ], required: true },
     question: { type: String, required: true },
     intention: { type: String, required: true },
+    // Missing in interviews held before this field existed.
+    basedOn: { type: String },
     modelAnswer: { type: String, required: true },
     // Null until the user answers. Empty when the user skips it.
     answer: { type: String, default: null },
@@ -52,6 +54,14 @@ const mockInterviewSchema = new mongoose.Schema({
         type: mongoose.Schema.Types.ObjectId,
         ref: "InterviewReport",
         required: true
+    },
+    // Missing in interviews held before settings existed.
+    settings: {
+        type: { type: String, enum: [ "mixed", "technical", "behavioral" ] },
+        difficulty: { type: String, enum: [ "standard", "easy", "hard" ] },
+        focus: { type: String, enum: [ "all", "weak" ] },
+        // 0 means no time limit
+        secondsPerAnswer: { type: Number, min: 0 }
     },
     questions: [ mockQuestionSchema ],
     // Null until the interview is over and the AI has rated it.

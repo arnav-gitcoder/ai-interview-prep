@@ -1,7 +1,7 @@
 const { test, before, beforeEach, after, mock } = require("node:test")
 const assert = require("node:assert/strict")
 const JSZip = require("jszip")
-const { ai, question, userModel, blacklistModel, reportModel, answerModel, usageModel, mockInterviewModel, fixture, loginCookie, query, startServer } = require("./helpers")
+const { ai, question, userModel, blacklistModel, reportModel, answerModel, usageModel, mockInterviewModel, quizResultModel, codingChallengeModel, fixture, loginCookie, query, startServer } = require("./helpers")
 const { aiLimiter } = require("../src/middlewares/rateLimit.middleware")
 
 const OWNER = "64b000000000000000000001"
@@ -158,7 +158,9 @@ test("only the owner can delete a report or answer its questions", async () => {
 
     assert.equal((await send("DELETE", `/report/${REPORT_ID}`, OWNER)).status, 200)
     assert.equal(answerModel.deleteMany.mock.callCount(), 1)
-    assert.equal(mockInterviewModel.deleteMany.mock.callCount(), 1)
+    for (const model of [ mockInterviewModel, quizResultModel, codingChallengeModel ]) {
+        assert.equal(model.deleteMany.mock.callCount(), 1)
+    }
     assert.equal(reportModel.deleteOne.mock.callCount(), 1)
 })
 
@@ -245,10 +247,10 @@ test("users see their own usage, and never more than the site has left", async (
 test("bursts of AI requests are slowed down", async () => {
     const statuses = []
 
-    for (let i = 0; i < 11; i++) statuses.push((await downloadResume(OWNER)).status)
+    for (let i = 0; i < 31; i++) statuses.push((await downloadResume(OWNER)).status)
 
-    assert.equal(statuses[ 9 ], 200)
-    assert.equal(statuses[ 10 ], 429)
+    assert.equal(statuses[ 29 ], 200)
+    assert.equal(statuses[ 30 ], 429)
 })
 
 const rejected = [

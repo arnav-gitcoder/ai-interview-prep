@@ -88,6 +88,10 @@ const preparationPlanSchema = new mongoose.Schema({
 })
 
 const quizQuestionSchema = new mongoose.Schema({
+    // Missing in questions written before this field existed.
+    topic: {
+        type: String
+    },
     question: {
         type: String,
         required: [ true, "Quiz question is required" ]

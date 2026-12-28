@@ -29,3 +29,21 @@ export async function deleteAccount({ password }) {
 
     return response.data
 }
+
+export async function getOptions() {
+    const response = await api.get("/api/auth/options")
+
+    return response.data
+}
+
+export async function forgotPassword({ email }) {
+    const response = await api.post("/api/auth/forgot-password", { email })
+
+    return response.data
+}
+
+export async function resetPassword({ token, password }) {
+    const response = await api.post("/api/auth/reset-password", { token, password })
+
+    return response.data
+}

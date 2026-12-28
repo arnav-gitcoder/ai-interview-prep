@@ -19,6 +19,10 @@ const envSchema = z.object({
     AI_DAILY_LIMIT_PER_USER: z.coerce.number().int().positive().default(40),
     AI_DAILY_LIMIT_TOTAL: z.coerce.number().int().positive().default(500),
     CHROME_SANDBOX: z.enum([ "true", "false" ]).default("true").transform((value) => value === "true"),
+    // Password reset emails. Without both, the website doesn't offer a reset.
+    BREVO_API_KEY: z.string().trim().default(""),
+    BREVO_API_URL: z.url().default("https://api.brevo.com"),
+    MAIL_FROM: z.string().trim().default("").refine((value) => !value || z.email().safeParse(value).success, "must be an email address"),
     DNS_SERVERS: z.string().default("").transform(list),
 }).superRefine((env, ctx) => {
     if (env.NODE_ENV !== "production") return

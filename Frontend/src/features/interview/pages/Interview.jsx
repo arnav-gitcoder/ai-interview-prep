@@ -2,11 +2,13 @@ import { useState } from 'react'
 import '../style/interview.scss'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useReport } from '../hooks/useReport'
+import { DEMO_ID } from '../demo'
 import { deleteInterviewReport, generateResumePdf } from '../services/interview.api'
 import { getErrorMessage } from '../../../services/api'
 import { describeScore } from '../score'
 import Loading from '../../../components/Loading'
 import AiUsage from '../components/AiUsage'
+import CodingRound from '../components/CodingRound'
 import MockInterview from '../components/MockInterview'
 import PracticeAnswer from '../components/PracticeAnswer'
 import Quiz from '../components/Quiz'
@@ -19,6 +21,7 @@ const NAV_ITEMS = [
     { id: 'behavioral', label: 'Behavioral Questions', icon: (<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>) },
     { id: 'quiz', label: 'Quick Practice', icon: (<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 11 12 14 22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>) },
     { id: 'mock', label: 'Mock Interview', icon: (<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><line x1="12" y1="19" x2="12" y2="23" /></svg>) },
+    { id: 'coding', label: 'Coding Round', icon: (<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="4 17 10 11 4 5" /><line x1="12" y1="19" x2="20" y2="19" /></svg>) },
     { id: 'roadmap', label: 'Road Map', icon: (<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11" /></svg>) },
 ]
 
@@ -89,10 +92,14 @@ function saveFile(blob, filename) {
 }
 
 // ── Main Component ────────────────────────────────────────────────────────────
-const Interview = () => {
-    const { interviewId } = useParams()
+/**
+ * One interview plan. isDemo shows the sample plan, which has no address of its own.
+ */
+const Interview = ({ isDemo = false }) => {
+    const params = useParams()
+    const interviewId = isDemo ? DEMO_ID : params.interviewId
     const navigate = useNavigate()
-    const { report, answers, mockInterviews, error, saveAnswer, saveQuizQuestions, saveMockInterview } = useReport(interviewId)
+    const { report, answers, mockInterviews, challenges, error, saveAnswer, saveQuizQuestions, saveMockInterview, saveChallenge } = useReport(interviewId)
     const [ activeNav, setActiveNav ] = useState('technical')
     const [ downloading, setDownloading ] = useState(false)
     const [ downloadError, setDownloadError ] = useState("")
@@ -189,7 +196,7 @@ const Interview = () => {
                         ))}
                     </div>
                     <div className='resume-download'>
-                    <AiUsage />
+                    {!isDemo && <AiUsage />}
                     {downloadError && <p className='form-error' role='alert'>{downloadError}</p>}
                     <button
                         type='button'
@@ -203,9 +210,11 @@ const Interview = () => {
                         {downloading ? "This can take up to a minute." : "Written by AI from your details. Check every line before you send it."}
                     </p>
                     {deleteError && <p className='form-error' role='alert'>{deleteError}</p>}
-                    <button type='button' className='delete-report' onClick={handleDelete} onBlur={() => { setConfirming(false) }} disabled={deleting}>
-                        {deleting ? "Deleting..." : confirming ? "Press again to delete for good" : "Delete this plan"}
-                    </button>
+                    {!isDemo && (
+                        <button type='button' className='delete-report' onClick={handleDelete} onBlur={() => { setConfirming(false) }} disabled={deleting}>
+                            {deleting ? "Deleting..." : confirming ? "Press again to delete for good" : "Delete this plan"}
+                        </button>
+                    )}
                     </div>
                 </nav>
 
@@ -237,7 +246,7 @@ const Interview = () => {
                         </section>
                     )}
 
-                    {/* These two stay loaded, so a round goes on after a look at another section. */}
+                    {/* These three stay loaded, so a round goes on after a look at another section. */}
                     <section hidden={activeNav !== 'quiz'}>
                         <div className='content-header'>
                             <h2>Quick Practice</h2>
@@ -261,10 +270,24 @@ const Interview = () => {
                         <MockInterview
                             key={interviewId}
                             interviewId={interviewId}
-                            title={report.title}
+                            report={report}
                             interviews={mockInterviews}
                             active={activeNav === 'mock'}
                             onSaved={saveMockInterview}
+                        />
+                    </section>
+
+                    <section hidden={activeNav !== 'coding'}>
+                        <div className='content-header'>
+                            <h2>Coding Round</h2>
+                        </div>
+                        <CodingRound
+                            key={interviewId}
+                            interviewId={interviewId}
+                            challenges={challenges}
+                            drafts={drafts}
+                            onDraft={saveDraft}
+                            onSaved={saveChallenge}
                         />
                     </section>
 

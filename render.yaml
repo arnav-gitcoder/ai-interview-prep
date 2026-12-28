@@ -12,6 +12,11 @@ services:
         sync: false
       - key: GOOGLE_GENAI_API_KEY
         sync: false
+      # Optional, for password reset emails. See step 5 in DEPLOYMENT.md.
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
       - key: JWT_SECRET
         generateValue: true
       # Render puts three proxies in front of the app. Checked with /api/ip on

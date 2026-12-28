@@ -1,7 +1,7 @@
 const { Router } = require('express')
 const authController = require("../controllers/auth.controller")
 const authMiddleware = require("../middlewares/auth.middleware")
-const { passwordLimiter, registerLimiter } = require("../middlewares/rateLimit.middleware")
+const { passwordLimiter, registerLimiter, resetMailLimiter } = require("../middlewares/rateLimit.middleware")
 
 const authRouter = Router()
 
@@ -19,6 +19,30 @@ authRouter.post("/register", registerLimiter, authController.registerUserControl
  * @access Public
  */
 authRouter.post("/login", passwordLimiter, authController.loginUserController)
+
+
+/**
+ * @route GET /api/auth/options
+ * @description says whether the website can offer a password reset
+ * @access Public
+ */
+authRouter.get("/options", authController.getOptionsController)
+
+
+/**
+ * @route POST /api/auth/forgot-password
+ * @description email a link that sets a new password, expects email
+ * @access Public
+ */
+authRouter.post("/forgot-password", resetMailLimiter, authController.forgotPasswordController)
+
+
+/**
+ * @route POST /api/auth/reset-password
+ * @description set a new password, expects the token from the link and the password
+ * @access Public
+ */
+authRouter.post("/reset-password", passwordLimiter, authController.resetPasswordController)
 
 
 /**

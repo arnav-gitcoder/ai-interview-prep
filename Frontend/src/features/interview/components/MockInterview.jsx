@@ -3,8 +3,11 @@ import { answerMockInterview, finishMockInterview, startMockInterview } from '..
 import { getErrorMessage } from '../../../services/api'
 import { canListen, canSpeak, speak, stopSpeaking, useListening } from '../hooks/useSpeech'
 import { ANSWER_CRITERIA } from '../score'
+import Countdown from './Countdown'
+import InterviewSettings from './InterviewSettings'
 
 const MAX_CHARS = 5000
+const DEFAULT_SETTINGS = { type: "mixed", count: 5, difficulty: "standard", focus: "all", secondsPerAnswer: 0 }
 
 const formatDate = (date) => new Date(date).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })
 
@@ -98,13 +101,14 @@ const Results = ({ interview, onClose }) => {
  * A practice interview: the AI asks, the user types or speaks, and all answers
  * are rated at the end.
  */
-const MockInterview = ({ interviewId, title, interviews, active, onSaved }) => {
+const MockInterview = ({ interviewId, report, interviews, active, onSaved }) => {
     const inputId = useId()
     const [ openId, setOpenId ] = useState(null)
     const [ text, setText ] = useState("")
     // What the user is waiting for: "start", "answer" or "finish"
     const [ waiting, setWaiting ] = useState("")
     const [ error, setError ] = useState("")
+    const [ settings, setSettings ] = useState(DEFAULT_SETTINGS)
     const [ readAloud, setReadAloud ] = useState(false)
     const microphone = useListening((phrase) => {
         setText((current) => `${current} ${phrase}`.trim().slice(0, MAX_CHARS))
@@ -150,7 +154,7 @@ const MockInterview = ({ interviewId, title, interviews, active, onSaved }) => {
     }
 
     const start = async () => {
-        const interview = await run("start", () => startMockInterview(interviewId))
+        const interview = await run("start", () => startMockInterview(interviewId, settings))
         if (interview) show(interview)
     }
 
@@ -179,7 +183,8 @@ const MockInterview = ({ interviewId, title, interviews, active, onSaved }) => {
             <div className='mock'>
                 <div className='practice-card'>
                     <h3>Practice with an AI interviewer</h3>
-                    <p>5 random questions from your plan, with follow-up questions about what you say. Type your answers{canListen && " or speak them"}, and get a score and advice at the end. Allow about 15 minutes.</p>
+                    <p>The interviewer also asks follow-up questions about what you say. Type your answers{canListen && " or speak them"}, and get a score and advice at the end. Allow about 3 minutes for each question.</p>
+                    <InterviewSettings settings={settings} onChange={setSettings} report={report} disabled={waiting !== ""} />
                     {canSpeak && (
                         <label className='mock__toggle'>
                             <input type='checkbox' checked={readAloud} onChange={(e) => { setReadAloud(e.target.checked) }} />
@@ -218,6 +223,7 @@ const MockInterview = ({ interviewId, title, interviews, active, onSaved }) => {
     }
 
     const { nextStep, questions } = open
+    const secondsPerAnswer = open.settings?.secondsPerAnswer
     const hasAnswer = questions.some((item) => item.answer)
     const isBusy = waiting !== ""
 
@@ -225,10 +231,20 @@ const MockInterview = ({ interviewId, title, interviews, active, onSaved }) => {
         <div className='mock'>
             <div className='quiz__progress'>
                 <span>{nextStep ? `Question ${nextStep.questionIndex + 1} of ${questions.length}` : "All questions answered"}</span>
+                {/* Starts over when the user comes back from another section. */}
+                {secondsPerAnswer > 0 && nextStep && active && !isBusy && (
+                    <Countdown
+                        key={`${nextStep.questionIndex}-${nextStep.part}`}
+                        seconds={secondsPerAnswer}
+                        onZero={microphone.stop}
+                        // Without an answer nothing is sent, so an empty chair can't skip the whole interview.
+                        onEnd={() => { if (text.trim()) send(text) }}
+                    />
+                )}
                 <button type='button' className='link-button' onClick={close}>Pause</button>
             </div>
             <ol className='mock__chat' aria-live='polite'>
-                <Bubble who='interviewer'>{`Hello! I'm your AI interviewer for the ${title} role. Take your time, and answer as you would in a real interview.`}</Bubble>
+                <Bubble who='interviewer'>{`Hello! I'm your AI interviewer for the ${report.title} role. Take your time, and answer as you would in a real interview.`}</Bubble>
                 {transcriptOf(open).map(([ who, line ], i) => <Bubble key={i} who={who}>{line}</Bubble>)}
                 <Bubble who='interviewer'>
                     {waiting === "answer" ? "..." : waiting === "finish" ? "I'm reading all your answers now. This takes a few seconds." : currentPrompt(open)}

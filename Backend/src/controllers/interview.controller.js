@@ -1,21 +1,23 @@
 const { z } = require("zod")
-const { generateInterviewReport, generateResumePdf, evaluateAnswer, generateQuiz } = require("../services/ai.service")
+const { generateInterviewReport, generateResumePdf, evaluateAnswer } = require("../services/ai.service")
 const { extractResumeText, extractJobDescriptionText } = require("../services/resume.service")
 const { findOwnReport, deleteReport } = require("../services/report.service")
 const { useAiRequest, getUsage } = require("../services/usage.service")
+const { getProgress } = require("../services/progress.service")
 const interviewReportModel = require("../models/interviewReport.model")
 const practiceAnswerModel = require("../models/practiceAnswer.model")
 const mockInterviewModel = require("../models/mockInterview.model")
+const codingChallengeModel = require("../models/codingChallenge.model")
 const { forBrowser } = require("./mockInterview.controller")
+const { challengeForBrowser } = require("./coding.controller")
 const HttpError = require("../utils/httpError")
 const validate = require("../utils/validate")
 
 // The browser never needs these back, so they stay on the server.
 const WITHOUT_PRIVATE_TEXT = "-resume -selfDescription -jobDescription -user -__v"
 
-// The quiz draws from the newest questions.
-const MAX_QUIZ_QUESTIONS = 60
 const MAX_MOCK_INTERVIEWS = 10
+const MAX_CHALLENGES = 10
 
 const reportRequestSchema = z.object({
     jobDescription: z.string("Please add a job description.").trim()
@@ -103,22 +105,24 @@ async function generateInterViewReportController(req, res) {
 }
 
 /**
- * @description Controller to get interview report by interviewId, with the user's practice answers and mock interviews.
+ * @description Controller to get interview report by interviewId, with everything the user practiced on it.
  */
 async function getInterviewReportByIdController(req, res) {
 
     const interviewReport = await findOwnReport(req.params.interviewId, req.user.id, WITHOUT_PRIVATE_TEXT)
 
-    const [ answers, mockInterviews ] = await Promise.all([
+    const [ answers, mockInterviews, challenges ] = await Promise.all([
         practiceAnswerModel.find({ report: interviewReport._id }).select("section questionIndex answer feedback -_id").lean(),
-        mockInterviewModel.find({ report: interviewReport._id }).sort({ createdAt: -1 }).limit(MAX_MOCK_INTERVIEWS).lean()
+        mockInterviewModel.find({ report: interviewReport._id }).sort({ createdAt: -1 }).limit(MAX_MOCK_INTERVIEWS).lean(),
+        codingChallengeModel.find({ report: interviewReport._id }).sort({ createdAt: -1 }).limit(MAX_CHALLENGES).lean()
     ])
 
     res.status(200).json({
         message: "Interview report fetched successfully.",
         interviewReport: withAllLists(interviewReport),
         answers,
-        mockInterviews: mockInterviews.map(forBrowser)
+        mockInterviews: mockInterviews.map(forBrowser),
+        challenges: challenges.map(challengeForBrowser)
     })
 }
 
@@ -199,37 +203,6 @@ async function submitAnswerController(req, res) {
 
 
 /**
- * @description Controller to write new quiz questions and add them to the report.
- */
-async function generateQuizController(req, res) {
-    const { _id, resume, selfDescription, jobDescription, quizQuestions = [] } = await findOwnReport(
-        req.params.interviewId, req.user.id, "resume selfDescription jobDescription quizQuestions"
-    )
-
-    await useAiRequest(req.user.id)
-
-    const newQuestions = await generateQuiz({
-        userId: req.user.id,
-        resume,
-        selfDescription,
-        jobDescription,
-        earlierQuestions: quizQuestions.map((item) => item.question)
-    })
-
-    const updated = await interviewReportModel.findOneAndUpdate(
-        { _id },
-        { $push: { quizQuestions: { $each: newQuestions, $slice: -MAX_QUIZ_QUESTIONS } } },
-        { returnDocument: "after", runValidators: true }
-    ).select("quizQuestions").orFail()
-
-    res.status(201).json({
-        message: "Quiz questions written.",
-        quizQuestions: updated.quizQuestions
-    })
-}
-
-
-/**
  * @description Controller to generate resume PDF based on user self description, resume and job description.
  */
 async function generateResumePdfController(req, res) {
@@ -258,9 +231,19 @@ async function getUsageController(req, res) {
     })
 }
 
+/**
+ * @description Controller to get the user's scores over time and their weak topics.
+ */
+async function getProgressController(req, res) {
+    res.status(200).json({
+        message: "Progress fetched successfully.",
+        progress: await getProgress(req.user.id)
+    })
+}
+
 module.exports = {
     getUsageController,
-    generateQuizController,
+    getProgressController,
     readJobDescriptionController,
     generateInterViewReportController,
     getInterviewReportByIdController,

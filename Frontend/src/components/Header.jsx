@@ -1,11 +1,14 @@
 import { useState } from "react"
-import { Link } from "react-router"
+import { Link, NavLink } from "react-router"
 import { useAuth } from "../features/auth/hooks/useAuth"
 import { getErrorMessage } from "../services/api"
 import "../style/header.scss"
 
-const Header = () => {
-    const { user, handleLogout } = useAuth()
+/**
+ * isDemo is set on the pages of the sample plan, where nobody has to be logged in.
+ */
+const Header = ({ isDemo = false }) => {
+    const { user, loading, handleLogout } = useAuth()
     const [ error, setError ] = useState("")
 
     const onLogout = async () => {
@@ -20,10 +23,15 @@ const Header = () => {
     return (
         <header className='app-header'>
             <Link to='/' className='app-header__brand'>AI Interview Prep</Link>
+            <nav className='app-header__nav'>
+                {isDemo && <NavLink to='/demo' end>Sample plan</NavLink>}
+                <NavLink to={isDemo ? '/demo/progress' : '/progress'}>Progress</NavLink>
+            </nav>
             <div className='app-header__account'>
                 {error && <span className='app-header__error' role='alert'>{error}</span>}
-                <Link to='/account' className='app-header__user' aria-label={`Account: ${user.username}`}>{user.username}</Link>
-                <button type='button' className='app-header__logout' onClick={onLogout}>Log out</button>
+                {!user && !loading && <Link to='/login' className='app-header__logout'>Log in</Link>}
+                {user && <Link to='/account' className='app-header__user' aria-label={`Account: ${user.username}`}>{user.username}</Link>}
+                {user && <button type='button' className='app-header__logout' onClick={onLogout}>Log out</button>}
             </div>
         </header>
     )

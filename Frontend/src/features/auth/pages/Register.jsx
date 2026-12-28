@@ -78,6 +78,7 @@ const Register = () => {
 
                 </form>
 
+                <Link to="/demo" className='demo-link'>Try the demo, no account needed</Link>
                 <p>Already have an account? <Link to="/login">Login</Link> </p>
             </div>
         </main>

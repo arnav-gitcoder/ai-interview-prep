@@ -17,6 +17,11 @@ const userSchema = new mongoose.Schema({
     password: {
         type: String,
         required: true
+    },
+
+    // Sessions that started before this moment have ended. Missing until the first reset.
+    passwordChangedAt: {
+        type: Date
     }
 })
 

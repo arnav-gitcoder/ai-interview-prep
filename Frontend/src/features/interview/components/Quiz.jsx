@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { generateQuiz } from '../services/interview.api'
+import { generateQuiz, saveQuizResult } from '../services/interview.api'
 import { getErrorMessage } from '../../../services/api'
 import { pickRandom, shuffle } from '../random'
 import PracticeAnswer from './PracticeAnswer'
@@ -50,7 +50,8 @@ const Quiz = ({ interviewId, report, answers, drafts, onDraft, onSaved, onQuesti
     // { mode, items, position, choices } while a round is running
     const [ round, setRound ] = useState(null)
     const [ seen, setSeen ] = useState([])
-    const [ writing, setWriting ] = useState(false)
+    // Which questions the AI is writing: "all" or "weak"
+    const [ writing, setWriting ] = useState("")
     const [ error, setError ] = useState("")
 
     const startRound = (mode, items) => {
@@ -74,19 +75,19 @@ const Quiz = ({ interviewId, report, answers, drafts, onDraft, onSaved, onQuesti
         })))
     }
 
-    const writeQuestions = async () => {
+    const writeQuestions = async (focus) => {
         setError("")
-        setWriting(true)
+        setWriting(focus)
         try {
             const known = report.quizQuestions.map(({ _id }) => _id)
-            const questions = await generateQuiz(interviewId)
+            const questions = await generateQuiz(interviewId, focus)
             onQuestions(questions)
             // The new questions come first.
             startChoices(questions, known)
         } catch (err) {
             setError(await getErrorMessage(err))
         } finally {
-            setWriting(false)
+            setWriting("")
         }
     }
 
@@ -103,6 +104,7 @@ const Quiz = ({ interviewId, report, answers, drafts, onDraft, onSaved, onQuesti
     const errorMessage = error && <p className='form-error' role='alert'>{error}</p>
 
     if (!round) {
+        const isWriting = writing !== ""
         const hasQuestions = report.quizQuestions.length > 0
 
         return (
@@ -111,14 +113,21 @@ const Quiz = ({ interviewId, report, answers, drafts, onDraft, onSaved, onQuesti
                     <div className='practice-card'>
                         <h3>Multiple choice</h3>
                         <p>{CHOICE_COUNT} random questions with instant answers.{!hasQuestions && " Writing them takes a moment the first time."}</p>
-                        <button type='button' className='button primary-button' disabled={writing} onClick={() => { hasQuestions ? startChoices(report.quizQuestions) : writeQuestions() }}>
-                            {writing ? "Writing questions..." : "Start quiz"}
+                        <button type='button' className='button primary-button' disabled={isWriting} onClick={() => { hasQuestions ? startChoices(report.quizQuestions) : writeQuestions("all") }}>
+                            {writing === "all" ? "Writing questions..." : "Start quiz"}
+                        </button>
+                    </div>
+                    <div className='practice-card'>
+                        <h3>Practice my weak areas</h3>
+                        <p>{CHOICE_COUNT} new questions about what you got wrong and your skill gaps. Uses 1 AI request.</p>
+                        <button type='button' className='button primary-button' disabled={isWriting} onClick={() => { writeQuestions("weak") }}>
+                            {writing === "weak" ? "Writing questions..." : "Practice weak areas"}
                         </button>
                     </div>
                     <div className='practice-card'>
                         <h3>Type your answers</h3>
                         <p>{TYPED_COUNT} random questions from your plan. You write the answers and get AI feedback.</p>
-                        <button type='button' className='button primary-button' disabled={writing} onClick={startTyped}>Start writing</button>
+                        <button type='button' className='button primary-button' disabled={isWriting} onClick={startTyped}>Start writing</button>
                     </div>
                 </div>
                 {errorMessage}
@@ -128,7 +137,19 @@ const Quiz = ({ interviewId, report, answers, drafts, onDraft, onSaved, onQuesti
 
     const { mode, items, position, choices } = round
     const item = items[ position ]
-    const next = () => { setRound({ ...round, position: position + 1 }) }
+    const isLast = position === items.length - 1
+
+    const next = async () => {
+        setRound({ ...round, position: position + 1 })
+
+        if (mode !== "choice" || !isLast) return
+
+        try {
+            await saveQuizResult({ interviewId, answers: items.map(({ _id }, i) => ({ questionId: _id, option: choices[ i ] })) })
+        } catch (err) {
+            setError(`This result is missing from your progress. ${await getErrorMessage(err)}`)
+        }
+    }
 
     if (!item) {
         const correct = choices.filter((choice, i) => choice === items[ i ].correct).length
@@ -143,13 +164,13 @@ const Quiz = ({ interviewId, report, answers, drafts, onDraft, onSaved, onQuesti
                         ? "The next round picks other questions and mixes the options again."
                         : "Your answers and feedback are saved in the question lists of this plan."}</p>
                     <div className='practice-card__actions'>
-                        <button type='button' className='button primary-button' disabled={writing} onClick={() => { mode === "choice" ? startChoices(report.quizQuestions) : startTyped() }}>Another round</button>
+                        <button type='button' className='button primary-button' disabled={writing !== ""} onClick={() => { mode === "choice" ? startChoices(report.quizQuestions) : startTyped() }}>Another round</button>
                         {mode === "choice" && (
-                            <button type='button' className='secondary-button' disabled={writing} onClick={writeQuestions}>
-                                {writing ? "Writing questions..." : "Write new questions"}
+                            <button type='button' className='secondary-button' disabled={writing !== ""} onClick={() => { writeQuestions("all") }}>
+                                {writing === "all" ? "Writing questions..." : "Write new questions"}
                             </button>
                         )}
-                        <button type='button' className='secondary-button' disabled={writing} onClick={() => { setRound(null) }}>Back</button>
+                        <button type='button' className='secondary-button' disabled={writing !== ""} onClick={() => { setRound(null) }}>Back</button>
                     </div>
                 </div>
                 {errorMessage}
@@ -157,7 +178,6 @@ const Quiz = ({ interviewId, report, answers, drafts, onDraft, onSaved, onQuesti
         )
     }
 
-    const isLast = position === items.length - 1
     const choice = choices[ position ] ?? null
 
     return (
